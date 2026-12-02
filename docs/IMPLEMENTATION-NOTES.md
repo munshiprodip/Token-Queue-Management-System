@@ -1,0 +1,64 @@
+# Implementation Notes — KYAMCH TQMS
+
+## 1. Installed Versions
+- **PHP:** 8.2.33
+- **Laravel:** 12.12.2 (`laravel/framework` v12.74.0)
+- **Livewire:** v4.4.10
+- **Tailwind CSS:** v4.0.0 (`@tailwindcss/vite` v4.0.0, `vite` v7.3.8)
+- **Node / npm:** v26.7.0 / 11.19.0
+- **Local DB:** SQLite (`database/database.sqlite` with `WAL` journal mode and `5000ms` busy timeout)
+
+## 2. Key Architectural & Policy Decisions
+- **Ten Domain Tables:** `tq_service_categories`, `tq_services`, `tq_issuers`, `tq_issuer_services`, `tq_counters`, `tq_counter_services`, `users`, `tq_token_sequences`, `tq_tokens`, `tq_token_events` (plus Laravel's `sessions`, `cache`, `jobs`, `migrations`).
+- **Circular FK Ordering:** `users.counter_id` FK is added after `tq_counters` creation in `2026_01_01_000001_create_tqms_master_tables.php` and dropped first in `down()` so fresh migrate and rollback work cleanly on both SQLite and MySQL.
+- **At Most One CALLED Token per Counter (DB-level):**
+  - SQLite: partial unique index `tq_tokens_one_called_per_counter` on `(counter_id) WHERE status = 'CALLED' AND counter_id IS NOT NULL`.
+  - MySQL/MariaDB: stored generated column `active_called_counter_id` with unique index `tq_tokens_one_called_per_counter`.
+- **Transaction & Locking Strategy (`App\Support\DbTransaction`):**
+  - On MySQL/MariaDB: `DB::transaction(..., 5)` with `lockForUpdate()` in consistent lock order: `Counter` -> `Service` (ascending ID) -> `Token` / `TokenSequence`.
+  - On SQLite: `BEGIN IMMEDIATE` with bounded retries when outside a test transaction, falling back to savepoints inside `RefreshDatabase` tests.
+- **Timezones:** All database datetimes are stored in UTC (`APP_TIMEZONE=UTC`). Business dates (`token_date`) and UI/CSV timestamps are computed and displayed in `Asia/Dhaka` via `App\Support\TqmsTime`.
+- **Security:** Public registration is disabled; `EnsureUserIsActive` terminates sessions of deactivated users immediately; `EnsureUserHasRole` and per-component/controller checks enforce role and ownership server-side; CSV exports neutralize formula-like prefixes (`=`, `+`, `-`, `@`, `\t`, `\r`).
+
+## 3. Commands Executed & Test Results
+- `php artisan migrate:fresh`, `php artisan migrate:rollback`, `php artisan migrate` — passed on SQLite.
+- `php artisan db:seed --class=LocalDemoSeeder` — seeded local demo categories, services, issuers, counters, and role accounts.
+- `npm run build` — Vite production build succeeded (`public/build/manifest.json`).
+- `php artisan test` — **51 passed (438 assertions)** on SQLite (including expanded `TokenPrintSettingsTest`); **1 skipped** (`MySqlConcurrencyTest` when `MYSQL_TEST_DATABASE` is not configured).
+- **Change Request 06 (Customizable 80 mm Thermal Token Print Designer) Applied:**
+  - Added `layout_version` and `layout_config` JSON to `token_print_settings` (backfilling existing boolean toggles safely) and `App\Support\TokenPrintLayout` with allowlisted fonts/styles/alignments, paper+margin validation, and `mergeWithDefaults()`.
+  - Locally hosted open-source WOFF2 web fonts (`Roboto`, `Inter`, `Noto Sans Bengali`, `Hind Siliguri`) under `public/fonts/` with `public/fonts/fonts.css` and `LICENSES.txt` (zero CDN dependency); kiosk and print views await `document.fonts.ready` and logo load before printing.
+  - Redesigned `TokenPrintSettingsManager` into a two-panel visual designer (Paper & Global Layout, Ordered Elements with Move Up/Down, Selected Element Properties with Inherit Global, Reset Selected Element, Reset to Default Template, interactive Live Preview, and isolated Test Print).
+- **Change Request 05 (Humanized Voice Announcement) Applied:**
+  - Added `voice_enabled`, `voice_name`, `voice_rate` (`0.90`), `voice_pitch` (`1.00`), `voice_volume` (`100`), and `voice_repeat_count` (`1`) to `organization_settings`, managed via `App\Services\VoiceSettingsService` (forever-cached with immediate invalidation).
+  - Added `App\Support\VoiceAnnouncementFormatter` producing `[Prefix letter-by-letter] [Serial digit-by-digit], counter number [Whole Number].` (e.g. `"R E G zero zero five, counter number three."`).
+  - Added Admin `Settings -> Voice Announcement` (`VoiceSettingsManager`) with dynamic `speechSynthesis.getVoices()` + `voiceschanged` loading, Test Voice, Save Settings, and Reset Defaults.
+  - Updated `DisplayController::poll` and `resources/views/display/show.blade.php` to sync `voice_settings` and `announcement_text`, prioritize natural/neural English female voices with fallback, and play queued announcements sequentially with repetition and chime.
+- **Change Request 04 (Dynamic Token Print Settings) Applied:**
+  - Added single-row `token_print_settings` table (15 boolean visibility toggles + `english_instruction` and `bangla_instruction`) and `App\Services\TokenPrintSettingsService` (forever-cached with immediate invalidation).
+  - Created shared thermal receipt partial `resources/views/partials/token-receipt.blade.php` used identically by Live Preview, Test Print (`SAMPLE / TEST TOKEN`), kiosk silent printing, and staff reprinting.
+  - Added Admin `Settings -> Token Print Settings` (`TokenPrintSettingsManager`) with grouped switches, Service Date disabled warning, Live Preview, Save Settings, Reset Defaults, and Test Print.
+- **Change Request 03 (Dynamic Organization Settings) Applied:**
+  - Added single-record `organization_settings` table (`organization_name`, `logo_path`, `subtitle`, `address`, `website`, `phone`, `updated_by`) seeded with initial hospital name.
+  - Added `App\Services\OrganizationSettingsService` (forever-cached with immediate invalidation on update/logo removal, in-memory request deduplication, safe `public/organization-logos` storage & cleanup) and `/organization/logo` serving endpoint (`OrganizationLogoController`) with version query cache-busting.
+  - Added Admin `Settings -> Organization Settings` (`OrganizationSettingsManager`) and replaced hardcoded branding across login, layouts, dashboard, reports, thermal receipts, kiosk (`wire:poll.5s`), and TV display (`/display/poll`).
+- **Change Request 02 (Advance Token Issuing & Dynamic Working Hours) Applied:**
+  - Added `token_cutoff_time` (default `06:00:00`), `work_start_time`, `work_end_time`, and `is_24_hours` to `tq_issuers`.
+  - Added `App\Support\IssuerSchedule` for centralized `Asia/Dhaka` service-date calculation (`>= cutoff` -> `+1 day`) and working-hours validation (normal, overnight, and 24-hour; opening inclusive, closing exclusive).
+  - Updated `TokenIssuanceService` to enforce working hours server-side before sequence allocation (preserving idempotent retries after closing), calculate service date per issuer cutoff, and share `TOKEN_DATE + SERVICE_ID` sequences across issuers.
+  - Updated `SelfServiceKiosk` (`wire:poll.5s`) to display the bilingual Token Service Date, show `"Token Issuing Closed"` outside working hours, and print distinct `SERVICE DATE` and `Issued Date` / `Issued Time` on the thermal receipt.
+  - Updated `Dashboard` and `TokenDetailsReport` / CSV export to differentiate tokens scheduled for a service date, tokens actually issued on a date, and advance-issued future tokens.
+- **Change Request 01 (Self-Service Kiosk) Applied:**
+  - Added `tq_issuers.slug` (backfilled safely for existing issuers, persistent across renames) and made `tq_tokens.issued_by`, `tq_tokens.last_updated_by`, and `tq_token_events.action_by` nullable for kiosk transactions (recreating SQLite's `tq_tokens_one_called_per_counter` partial unique index after table rebuild).
+  - Added `/kiosk/{slug}` (`App\Livewire\Kiosk\SelfServiceKiosk`) with full-screen bilingual UI, single-tap issuance, client/server duplicate prevention, isolated `@media print` 58/80mm receipt, and ~3-second auto-reset.
+  - Updated Issuer Master (`IssuerManager`) with slug, Copy URL, and Open Kiosk controls; updated Token Details report & CSV to show `Self-Service Kiosk` when `issued_by` is null; created `KIOSK-SETUP.md`.
+- **Corrective Audit Fixes Applied:**
+  - `QueueService::scopedKey` and `TokenIssuanceService` event `request_key`s now use `hash('sha256', ...)` (exact 64-char digest) to prevent truncation/overflow on 64-char keys in MySQL strict mode.
+  - `MasterDataService::saveService` now blocks moving a service with unresolved tokens (`WAITING`, `CALLED`, `SKIPPED`) to an inactive category.
+  - Removed unused Laravel scaffolding (`resources/views/welcome.blade.php`, `tests/Unit/ExampleTest.php`, `database/factories/UserFactory.php`).
+  - Added regression tests for simulated failure rollback before commit (`U09`) and moving unresolved services to inactive categories.
+
+## 4. Unresolved Limitations / Manual Gates
+- **Real MySQL Concurrency Gate (C01–C09):** MySQL server is not installed/running in this local Windows environment. Run `tests/Feature/MySqlConcurrencyTest.php` against a dedicated MySQL/InnoDB test database before production go-live.
+- **Live Browser / Physical Printer / Audio:** Chrome DevTools remote debugging was unavailable in this environment (`DevToolsActivePort` not found), so live browser interaction, physical 58/80mm receipt printing, and TV browser TTS/chime audio remain manual verification gates before production release.
+- **Production Provisioning:** Never run `LocalDemoSeeder` in production (`app()->isProduction()` throws an exception). Use `php artisan tqms:create-admin` to provision the initial administrator account.
