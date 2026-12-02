@@ -45,11 +45,6 @@ class Issuer extends Model
             ->withTimestamps();
     }
 
-    public function users(): HasMany
-    {
-        return $this->hasMany(User::class, 'issuer_id');
-    }
-
     public function tokens(): HasMany
     {
         return $this->hasMany(Token::class, 'issuer_id');

@@ -24,7 +24,12 @@
 - `php artisan migrate:fresh`, `php artisan migrate:rollback`, `php artisan migrate` — passed on SQLite.
 - `php artisan db:seed --class=LocalDemoSeeder` — seeded local demo categories, services, issuers, counters, and role accounts.
 - `npm run build` — Vite production build succeeded (`public/build/manifest.json`).
-- `php artisan test` — **56 passed (508 assertions)** on SQLite (including `ProductionSeedTest`, `ServiceManager` icon validation, and kiosk adaptive grid tests); **1 skipped** (`MySqlConcurrencyTest` when `MYSQL_TEST_DATABASE` is not configured).
+- `php artisan test` — **57 passed (527 assertions)** on SQLite (including `ProductionSeedTest`, `ServiceManager` icon validation, kiosk adaptive grid tests, and Change Request 09 two-role/migration tests); **1 skipped** (`MySqlConcurrencyTest` when `MYSQL_TEST_DATABASE` is not configured).
+- **Change Request 09 (Remove Obsolete Token Issuer User Role) Applied:**
+  - Removed `UserRole::ISSUER` from `App\Enums\UserRole` (leaving `ADMIN` and `COUNTER_OPERATOR`), added `App\Casts\SafeUserRoleCast` and `User::roleLabel()` so historical deactivated `'ISSUER'` user rows never raise `ValueError` on hydration.
+  - Updated `UserManager`, `MasterDataService::saveUser()`, `AuthController`, and `EnsureUserIsActive` to remove `Assigned Token Issuer`, require an active `Assigned Service Counter` only for `COUNTER_OPERATOR`, clear irrelevant assignments on role change, reject `'ISSUER'` submissions, and block/terminate sessions for obsolete `'ISSUER'` accounts.
+  - Removed obsolete `/issuer/*` routes, `TokenIssuance` desk Livewire component, `TokenPrintController`, `issuer/print.blade.php`, and `TokenIssuanceService::issueToken()` / `recordReprint()` while preserving all `tq_issuers` master, `/kiosk/{slug}`, silent printing, and reporting features.
+  - Added backward-compatible migration `2026_01_01_000010_deactivate_obsolete_issuer_users.php` to deactivate existing `'ISSUER'` users, clear `issuer_id`, and delete their sessions without deleting user rows or historical tokens/events; removed `issuer.opd` / `issuer.imaging` from `LocalDemoSeeder`.
 - **Kiosk UI/UX Redesign Applied:**
   - Added nullable `icon` column to `tq_services` (`2026_01_01_000009_add_icon_to_tq_services_table.php`), `App\Support\ServiceIcons` (16 offline inline SVG medical/general icons + search/validation), and `<x-service-icon>` Blade component with generic medical cross fallback.
   - Updated `MasterDataService::saveService()` and `ServiceManager` with a searchable icon picker grid and server-side icon key validation; updated `LocalDemoSeeder` to assign demo service icons.

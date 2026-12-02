@@ -241,17 +241,17 @@ class MasterDataTest extends TestCase
 
     public function test_non_admin_cannot_access_master_livewire_components(): void
     {
-        $issuer = Issuer::create(['name' => 'OPD Issuer', 'is_active' => true]);
-        $issuerUser = User::create([
-            'name' => 'Issuer User',
-            'username' => 'issuer1',
+        $counter = Counter::create(['code' => 'C01', 'name' => 'Counter 1', 'is_active' => true]);
+        $operator = User::create([
+            'name' => 'Counter Operator',
+            'username' => 'op1',
             'password' => 'Secret123!',
-            'role' => UserRole::ISSUER,
-            'issuer_id' => $issuer->id,
+            'role' => UserRole::COUNTER_OPERATOR,
+            'counter_id' => $counter->id,
             'is_active' => true,
         ]);
 
-        $this->actingAs($issuerUser);
+        $this->actingAs($operator);
 
         Livewire::test(CategoryManager::class)->assertForbidden();
         Livewire::test(ServiceManager::class)->assertForbidden();
@@ -298,5 +298,139 @@ class MasterDataTest extends TestCase
             ->set('icon', 'invalid-icon-key')
             ->call('save')
             ->assertHasErrors('icon');
+    }
+
+    public function test_user_manager_two_roles_counter_validation_and_obsolete_issuer_migration(): void
+    {
+        $activeCounter = Counter::create(['code' => 'C01', 'name' => 'Counter 01', 'is_active' => true]);
+        $inactiveCounter = Counter::create(['code' => 'C02', 'name' => 'Counter 02', 'is_active' => false]);
+
+        $this->actingAs($this->admin);
+
+        // Only Administrator and Counter Operator appear; no Token Issuer or Assigned Token Issuer
+        Livewire::test(UserManager::class)
+            ->assertSee('Administrator')
+            ->assertSee('Counter Operator')
+            ->assertSee('Assigned Service Counter')
+            ->assertDontSee('Token Issuer')
+            ->assertDontSee('Assigned Token Issuer');
+
+        // Counter Operator requires an active counter
+        Livewire::test(UserManager::class)
+            ->set('name', 'Op Missing')
+            ->set('username', 'op.missing')
+            ->set('password', 'Secret123!')
+            ->set('role', UserRole::COUNTER_OPERATOR->value)
+            ->set('counter_id', null)
+            ->call('save')
+            ->assertHasErrors('counter_id');
+
+        Livewire::test(UserManager::class)
+            ->set('name', 'Op Inactive Counter')
+            ->set('username', 'op.inactive')
+            ->set('password', 'Secret123!')
+            ->set('role', UserRole::COUNTER_OPERATOR->value)
+            ->set('counter_id', $inactiveCounter->id)
+            ->call('save')
+            ->assertHasErrors('counter_id');
+
+        // Valid Counter Operator creation
+        Livewire::test(UserManager::class)
+            ->set('name', 'Op Valid')
+            ->set('username', 'op.valid')
+            ->set('password', 'Secret123!')
+            ->set('role', UserRole::COUNTER_OPERATOR->value)
+            ->set('counter_id', $activeCounter->id)
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $op = User::where('username', 'op.valid')->firstOrFail();
+        $this->assertSame(UserRole::COUNTER_OPERATOR, $op->role);
+        $this->assertSame($activeCounter->id, $op->counter_id);
+        $this->assertNull($op->issuer_id);
+
+        // Changing role to Administrator clears counter_id and requires no assignment
+        Livewire::test(UserManager::class)
+            ->call('edit', $op->id)
+            ->set('role', UserRole::ADMIN->value)
+            ->assertSet('counter_id', null)
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $op->refresh();
+        $this->assertSame(UserRole::ADMIN, $op->role);
+        $this->assertNull($op->counter_id);
+
+        // Manually submitting obsolete ISSUER role is rejected
+        Livewire::test(UserManager::class)
+            ->set('name', 'Blocked Issuer')
+            ->set('username', 'blocked.issuer')
+            ->set('password', 'Secret123!')
+            ->set('role', 'ISSUER')
+            ->call('save')
+            ->assertHasErrors('role');
+        $this->assertDatabaseMissing('users', ['username' => 'blocked.issuer']);
+
+        // Obsolete ISSUER user deactivation migration preserves user + historical tokens and clears sessions
+        $cat = ServiceCategory::create(['name' => 'OPD', 'is_active' => true]);
+        $svc = Service::create(['category_id' => $cat->id, 'name' => 'Reg', 'token_prefix' => 'REG', 'is_active' => true]);
+        $issuer = Issuer::create(['name' => 'OPD Kiosk', 'slug' => 'opd', 'is_active' => true]);
+        $legacyUser = User::create([
+            'name' => 'Legacy Issuer',
+            'username' => 'legacy.issuer',
+            'password' => 'Secret123!',
+            'role' => 'ISSUER',
+            'issuer_id' => $issuer->id,
+            'is_active' => true,
+        ]);
+        \Illuminate\Support\Facades\DB::table('sessions')->insert([
+            'id' => 'legacy-sess-1',
+            'user_id' => $legacyUser->id,
+            'ip_address' => '127.0.0.1',
+            'user_agent' => 'Test',
+            'payload' => 'test',
+            'last_activity' => time(),
+        ]);
+        $now = TqmsTime::nowUtc();
+        $histToken = Token::create([
+            'token_date' => TqmsTime::todayDate($now),
+            'token_no' => 'REG-001',
+            'serial_no' => 1,
+            'service_id' => $svc->id,
+            'issuer_id' => $issuer->id,
+            'status' => TokenStatus::WAITING,
+            'issued_by' => $legacyUser->id,
+            'issued_at' => $now,
+            'queued_at' => $now,
+            'last_updated_by' => $legacyUser->id,
+            'last_updated_at' => $now,
+            'issue_request_key' => (string) Str::uuid(),
+        ]);
+
+        $migration = require database_path('migrations/2026_01_01_000010_deactivate_obsolete_issuer_users.php');
+        $migration->up();
+
+        $legacyUser->refresh();
+        $this->assertFalse($legacyUser->is_active);
+        $this->assertNull($legacyUser->issuer_id);
+        $this->assertSame('ISSUER', $legacyUser->getRawOriginal('role'));
+        $this->assertNull($legacyUser->role);
+        $this->assertDatabaseMissing('sessions', ['id' => 'legacy-sess-1']);
+        $this->assertSame($legacyUser->id, $histToken->fresh()->issued_by);
+
+        // Admin can explicitly reassign a deactivated legacy user to Counter Operator
+        Livewire::test(UserManager::class)
+            ->call('edit', $legacyUser->id)
+            ->assertSet('role', '')
+            ->set('role', UserRole::COUNTER_OPERATOR->value)
+            ->set('counter_id', $activeCounter->id)
+            ->set('is_active', true)
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $legacyUser->refresh();
+        $this->assertSame(UserRole::COUNTER_OPERATOR, $legacyUser->role);
+        $this->assertSame($activeCounter->id, $legacyUser->counter_id);
+        $this->assertTrue($legacyUser->is_active);
     }
 }

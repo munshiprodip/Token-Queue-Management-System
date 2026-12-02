@@ -22,7 +22,14 @@ class AuthController extends Controller
     public function showLogin(Request $request): View|RedirectResponse
     {
         if (Auth::check()) {
-            return redirect()->route(Auth::user()->role->homeRoute());
+            $user = Auth::user();
+            if ($user && $user->is_active && $user->role instanceof UserRole) {
+                return redirect()->route($user->role->homeRoute());
+            }
+
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
         }
 
         return view('auth.login');
@@ -55,14 +62,14 @@ class AuthController extends Controller
         }
 
         $user = Auth::user();
-        if (! $user->is_active) {
+        if (! $user || ! $user->is_active || ! ($user->role instanceof UserRole)) {
             Auth::logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
 
             return back()
                 ->withInput($request->only('username'))
-                ->withErrors(['username' => 'Your account is inactive. Contact an administrator.']);
+                ->withErrors(['username' => 'Your account is inactive or its role is no longer supported. Contact an administrator.']);
         }
 
         RateLimiter::clear($throttleKey);

@@ -76,5 +76,19 @@ Configure Nginx with document root `/var/www/tqms/public`, PHP-FPM, and **hospit
 ## 7. Next Steps
 1. Sign in as the administrator at `/login`.
 2. Configure **Settings → Organization Settings**, **Settings → Token Print Settings**, and **Settings → Voice Announcement**.
-3. Create Service Categories, Services, Token Issuers (with cutoff time & working hours), Service Counters, and Staff Users.
+3. Create Service Categories, Services, Token Issuers (kiosks with cutoff time & working hours), Service Counters, and Staff Users (`Administrator` or `Counter Operator`).
 4. Configure Windows kiosk PCs following [KIOSK-SETUP.md](KIOSK-SETUP.md).
+
+## 8. Upgrading Existing Deployments
+When pulling updates onto an existing production server:
+```bash
+git pull origin main
+composer install --no-dev --optimize-autoloader
+npm ci && npm run build
+php artisan migrate --force
+php artisan optimize:clear
+php artisan config:cache
+php artisan route:cache
+php artisan view:cache
+```
+The migration `2026_01_01_000010_deactivate_obsolete_issuer_users` automatically deactivates any legacy `ISSUER` user accounts and clears their active sessions while preserving all user rows, tokens, and audit events. Administrators can explicitly reassign those deactivated accounts to `Administrator` or `Counter Operator` from **Users** if needed.

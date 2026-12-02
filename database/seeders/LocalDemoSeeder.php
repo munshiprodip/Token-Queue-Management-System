@@ -164,30 +164,6 @@ class LocalDemoSeeder extends Seeder
         );
 
         User::updateOrCreate(
-            ['username' => 'issuer.opd'],
-            [
-                'name' => 'OPD Issuer Operator',
-                'password' => $demoPassword,
-                'role' => UserRole::ISSUER,
-                'issuer_id' => $opdIssuer->id,
-                'counter_id' => null,
-                'is_active' => true,
-            ]
-        );
-
-        User::updateOrCreate(
-            ['username' => 'issuer.imaging'],
-            [
-                'name' => 'Imaging Issuer Operator',
-                'password' => $demoPassword,
-                'role' => UserRole::ISSUER,
-                'issuer_id' => $imgIssuer->id,
-                'counter_id' => null,
-                'is_active' => true,
-            ]
-        );
-
-        User::updateOrCreate(
             ['username' => 'counter.c01'],
             [
                 'name' => 'Counter C01 Operator',

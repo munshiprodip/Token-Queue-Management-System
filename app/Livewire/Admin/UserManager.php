@@ -4,7 +4,6 @@ namespace App\Livewire\Admin;
 
 use App\Enums\UserRole;
 use App\Models\Counter;
-use App\Models\Issuer;
 use App\Models\User;
 use App\Services\MasterDataService;
 use Illuminate\Support\Str;
@@ -29,9 +28,7 @@ class UserManager extends Component
 
     public string $password = '';
 
-    public string $role = UserRole::ISSUER->value;
-
-    public ?int $issuer_id = null;
+    public string $role = UserRole::COUNTER_OPERATOR->value;
 
     public ?int $counter_id = null;
 
@@ -49,9 +46,6 @@ class UserManager extends Component
 
     public function updatedRole(string $value): void
     {
-        if ($value !== UserRole::ISSUER->value) {
-            $this->issuer_id = null;
-        }
         if ($value !== UserRole::COUNTER_OPERATOR->value) {
             $this->counter_id = null;
         }
@@ -66,17 +60,16 @@ class UserManager extends Component
         $this->name = $user->name;
         $this->username = $user->username;
         $this->password = '';
-        $this->role = $user->role->value;
-        $this->issuer_id = $user->issuer_id;
-        $this->counter_id = $user->counter_id;
+        $this->role = $user->role?->value ?? '';
+        $this->counter_id = $user->role === UserRole::COUNTER_OPERATOR ? $user->counter_id : null;
         $this->is_active = $user->is_active;
         $this->resetValidation();
     }
 
     public function cancelEdit(): void
     {
-        $this->reset(['editingId', 'name', 'username', 'password', 'issuer_id', 'counter_id', 'is_active']);
-        $this->role = UserRole::ISSUER->value;
+        $this->reset(['editingId', 'name', 'username', 'password', 'counter_id', 'is_active']);
+        $this->role = UserRole::COUNTER_OPERATOR->value;
         $this->is_active = true;
         $this->resetValidation();
     }
@@ -86,6 +79,10 @@ class UserManager extends Component
         abort_unless(auth()->user()?->isAdmin(), 403);
 
         $this->username = Str::lower(trim($this->username));
+
+        if ($this->role !== UserRole::COUNTER_OPERATOR->value) {
+            $this->counter_id = null;
+        }
 
         $passwordRules = $this->editingId
             ? ['nullable', 'string', Password::min(8)]
@@ -102,21 +99,18 @@ class UserManager extends Component
             ],
             'password' => $passwordRules,
             'role' => ['required', Rule::in(array_map(fn (UserRole $r) => $r->value, UserRole::cases()))],
-            'issuer_id' => [
-                Rule::requiredIf($this->role === UserRole::ISSUER->value),
-                'nullable',
-                'integer',
-                'exists:tq_issuers,id',
-            ],
             'counter_id' => [
                 Rule::requiredIf($this->role === UserRole::COUNTER_OPERATOR->value),
                 'nullable',
                 'integer',
-                'exists:tq_counters,id',
+                Rule::exists('tq_counters', 'id')->where('is_active', true),
             ],
             'is_active' => ['boolean'],
         ], [
             'username.regex' => 'Username may contain lowercase letters, numbers, dots, underscores, and hyphens.',
+            'role.in' => 'Selected user role is invalid. Choose Administrator or Counter Operator.',
+            'counter_id.required' => 'Please assign an active service counter for the Counter Operator role.',
+            'counter_id.exists' => 'The selected service counter is invalid or inactive.',
         ]);
 
         $masterService->saveUser($this->editingId, $validated, auth()->id());
@@ -128,7 +122,7 @@ class UserManager extends Component
     public function render()
     {
         $users = User::query()
-            ->with(['issuer', 'counter'])
+            ->with(['counter'])
             ->when($this->search !== '', function ($q) {
                 $term = '%'.trim($this->search).'%';
                 $q->where(fn ($sub) => $sub->where('name', 'like', $term)->orWhere('username', 'like', $term));
@@ -137,12 +131,10 @@ class UserManager extends Component
             ->orderBy('name')
             ->paginate(10);
 
-        $issuers = Issuer::query()->orderBy('name')->get();
-        $counters = Counter::query()->orderBy('code')->get();
+        $counters = Counter::query()->where('is_active', true)->orderBy('code')->get();
 
         return view('livewire.admin.user-manager', [
             'users' => $users,
-            'issuers' => $issuers,
             'counters' => $counters,
             'roles' => UserRole::cases(),
         ])->title('Users - KYAMCH TQMS');

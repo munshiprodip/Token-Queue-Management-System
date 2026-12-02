@@ -28,8 +28,6 @@ class VoiceAnnouncementTest extends TestCase
 
     private User $admin;
 
-    private User $issuerUser;
-
     private User $op3;
 
     private Service $reg;
@@ -62,15 +60,6 @@ class VoiceAnnouncementTest extends TestCase
             'username' => 'admin',
             'password' => 'Secret123!',
             'role' => UserRole::ADMIN,
-            'is_active' => true,
-        ]);
-
-        $this->issuerUser = User::create([
-            'name' => 'Issuer User',
-            'username' => 'issuer1',
-            'password' => 'Secret123!',
-            'role' => UserRole::ISSUER,
-            'issuer_id' => $issuer->id,
             'is_active' => true,
         ]);
 
@@ -164,7 +153,7 @@ class VoiceAnnouncementTest extends TestCase
         $queue = app(QueueService::class);
 
         $now = CarbonImmutable::now('UTC');
-        $tok = $issuance->issueToken($this->issuerUser, $this->reg->id, (string) Str::uuid(), $now)['token'];
+        $tok = $issuance->issueKioskToken('opd', $this->reg->id, (string) Str::uuid(), $now)['token'];
 
         $queue->openCounter($this->op3, $now);
         $queue->callNext($this->op3, (string) Str::uuid(), $now);

@@ -26,14 +26,13 @@ class ReportsAndCsvTest extends TestCase
         $cat = ServiceCategory::create(['name' => 'OPD', 'display_order' => 1, 'is_active' => true]);
         $reg = Service::create(['category_id' => $cat->id, 'name' => '=CMD|Registration', 'token_prefix' => 'REG', 'display_order' => 1, 'is_active' => true]);
 
-        $issuer = Issuer::create(['name' => '+OPD Issuer', 'is_active' => true, 'is_24_hours' => true, 'token_cutoff_time' => '23:59:59']);
+        $issuer = Issuer::create(['name' => '+OPD Issuer', 'slug' => 'opd-rep', 'is_active' => true, 'is_24_hours' => true, 'token_cutoff_time' => '23:59:59']);
         $issuer->services()->sync([$reg->id]);
 
         $c01 = Counter::create(['code' => 'C01', 'name' => 'Counter 1', 'is_active' => true]);
         $c01->services()->sync([$reg->id]);
 
         $admin = User::create(['name' => 'Admin', 'username' => 'admin', 'password' => 'Secret123!', 'role' => UserRole::ADMIN, 'is_active' => true]);
-        $issuerUser = User::create(['name' => 'Issuer', 'username' => 'issuer', 'password' => 'Secret123!', 'role' => UserRole::ISSUER, 'issuer_id' => $issuer->id, 'is_active' => true]);
         $op1 = User::create(['name' => 'Op 1', 'username' => 'op1', 'password' => 'Secret123!', 'role' => UserRole::COUNTER_OPERATOR, 'counter_id' => $c01->id, 'is_active' => true]);
 
         $issuance = app(TokenIssuanceService::class);
@@ -43,15 +42,15 @@ class ReportsAndCsvTest extends TestCase
 
         // Token 1: issued at t0, called at t0+60s, recalled at t0+90s, completed at t0+180s
         // First-call wait = 60s; Service duration = 180 - 60 = 120s (recall does NOT reset service duration)
-        $tok1 = $issuance->issueToken($issuerUser, $reg->id, (string) Str::uuid(), $t0)['token'];
+        $tok1 = $issuance->issueKioskToken($issuer->slug, $reg->id, (string) Str::uuid(), $t0)['token'];
         // Token 2: issued at t0+10s, cancelled
-        $tok2 = $issuance->issueToken($issuerUser, $reg->id, (string) Str::uuid(), $t0->addSeconds(10))['token'];
+        $tok2 = $issuance->issueKioskToken($issuer->slug, $reg->id, (string) Str::uuid(), $t0->addSeconds(10))['token'];
 
         $queue->openCounter($op1, $t0);
         $queue->callNext($op1, (string) Str::uuid(), $t0->addSeconds(60));
         $queue->recall($op1, $tok1->id, (string) Str::uuid(), $t0->addSeconds(90));
         $queue->complete($op1, $tok1->id, (string) Str::uuid(), $t0->addSeconds(180));
-        $issuance->cancelWaitingToken($issuerUser, $tok2->id, 'No show');
+        $issuance->cancelWaitingToken($admin, $tok2->id, 'No show');
 
         $reports = app(ReportQueryService::class);
 
@@ -88,7 +87,7 @@ class ReportsAndCsvTest extends TestCase
         $this->assertStringContainsString("'+OPD Issuer", $content);
 
         // Non-admin denied on reports and CSV exports
-        $this->actingAs($issuerUser);
+        $this->actingAs($op1);
         $this->get('/admin/reports/daily')->assertForbidden();
         $this->get('/admin/reports/daily/csv')->assertForbidden();
         $this->get('/admin/reports/tokens/csv')->assertForbidden();

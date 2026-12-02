@@ -1,7 +1,7 @@
 <div class="space-y-6">
     <div>
         <h1 class="text-xl font-bold text-slate-900">Users</h1>
-        <p class="text-sm text-slate-500">Manage staff accounts, roles, password resets, and fixed issuer/counter assignments.</p>
+        <p class="text-sm text-slate-500">Manage staff accounts, roles, password resets, and service counter assignments.</p>
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -38,6 +38,9 @@
                     <label class="block text-sm font-medium text-slate-700 mb-1">Role</label>
                     <select wire:model.live="role" required
                             class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none">
+                        @if($role === '')
+                            <option value="">Select role...</option>
+                        @endif
                         @foreach($roles as $r)
                             <option value="{{ $r->value }}">{{ $r->label() }}</option>
                         @endforeach
@@ -45,31 +48,15 @@
                     @error('role') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
                 </div>
 
-                @if($role === \App\Enums\UserRole::ISSUER->value)
-                    <div>
-                        <label class="block text-sm font-medium text-slate-700 mb-1">Assigned Token Issuer</label>
-                        <select wire:model="issuer_id" required
-                                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none">
-                            <option value="">Select issuer...</option>
-                            @foreach($issuers as $issuer)
-                                <option value="{{ $issuer->id }}">
-                                    {{ $issuer->name }}{{ $issuer->is_active ? '' : ' (Inactive)' }}
-                                </option>
-                            @endforeach
-                        </select>
-                        @error('issuer_id') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
-                    </div>
-                @endif
-
                 @if($role === \App\Enums\UserRole::COUNTER_OPERATOR->value)
                     <div>
-                        <label class="block text-sm font-medium text-slate-700 mb-1">Assigned Counter</label>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">Assigned Service Counter</label>
                         <select wire:model="counter_id" required
                                 class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none">
-                            <option value="">Select counter...</option>
+                            <option value="">Select service counter...</option>
                             @foreach($counters as $counter)
                                 <option value="{{ $counter->id }}">
-                                    {{ $counter->code }} — {{ $counter->name }}{{ $counter->is_active ? '' : ' (Inactive)' }}
+                                    {{ $counter->code }} — {{ $counter->name }}
                                 </option>
                             @endforeach
                         </select>
@@ -122,14 +109,14 @@
                                     <div class="font-medium text-slate-900">{{ $u->name }}</div>
                                     <div class="text-xs font-mono text-slate-500">{{ $u->username }}</div>
                                 </td>
-                                <td class="px-4 py-3 text-slate-700">{{ $u->role->label() }}</td>
+                                <td class="px-4 py-3 text-slate-700">{{ $u->roleLabel() }}</td>
                                 <td class="px-4 py-3 text-slate-600 text-xs">
-                                    @if($u->role === \App\Enums\UserRole::ISSUER)
-                                        {{ $u->issuer?->name ?? '—' }}
-                                    @elseif($u->role === \App\Enums\UserRole::COUNTER_OPERATOR)
+                                    @if($u->role === \App\Enums\UserRole::COUNTER_OPERATOR)
                                         {{ $u->counter ? $u->counter->code.' — '.$u->counter->name : '—' }}
-                                    @else
+                                    @elseif($u->role === \App\Enums\UserRole::ADMIN)
                                         Global Admin
+                                    @else
+                                        —
                                     @endif
                                 </td>
                                 <td class="px-4 py-3">

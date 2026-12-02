@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\SafeUserRoleCast;
 use App\Enums\UserRole;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -30,15 +31,10 @@ class User extends Authenticatable
     protected function casts(): array
     {
         return [
-            'role' => UserRole::class,
+            'role' => SafeUserRoleCast::class,
             'is_active' => 'boolean',
             'password' => 'hashed',
         ];
-    }
-
-    public function issuer(): BelongsTo
-    {
-        return $this->belongsTo(Issuer::class, 'issuer_id');
     }
 
     public function counter(): BelongsTo
@@ -56,13 +52,19 @@ class User extends Authenticatable
         return $this->role === UserRole::ADMIN;
     }
 
-    public function isIssuer(): bool
-    {
-        return $this->role === UserRole::ISSUER;
-    }
-
     public function isCounterOperator(): bool
     {
         return $this->role === UserRole::COUNTER_OPERATOR;
+    }
+
+    public function roleLabel(): string
+    {
+        if ($this->role instanceof UserRole) {
+            return $this->role->label();
+        }
+
+        return $this->getRawOriginal('role') === 'ISSUER'
+            ? 'Token Issuer (Obsolete)'
+            : 'Unsupported Role';
     }
 }

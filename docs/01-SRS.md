@@ -13,18 +13,17 @@ Five master screens (service category, service, token issuer, service counter, u
 HIS/EMR integration, patient demographics, appointments, payment, clinical triage, VIP/priority queue, SMS, mobile app, online booking, QR codes, feedback, multiple hospitals, granular permission builders, advanced analytics, service transfer and separate display management module. This queue is administrative, not an emergency triage system.
 
 ## 2. Actors and authorization
-| Capability | ADMIN | ISSUER | COUNTER_OPERATOR |
-|---|---|---|---|
-| Master setup/users | Yes | No | No |
-| Issue/reprint | No | Assigned issuer; own issuer's tokens | No |
-| Cancel waiting token | All | Own issued token only | No |
-| Open/close/call/recall/skip/complete | No (except recovery below) | No | Assigned counter and eligible services |
-| Requeue skipped token | Recovery only | No | Assigned eligible counter |
-| View queue | All | Assigned services | Assigned services |
-| Dashboard/reports | All | Operational counts only | Operational counts only |
-| Resolve prior-day/stranded token | Yes | No | No |
+| Capability | ADMIN | COUNTER_OPERATOR |
+|---|---|---|
+| Master setup/users | Yes | No |
+| Cancel waiting token | All | No |
+| Open/close/call/recall/skip/complete | No (except recovery below) | Assigned counter and eligible services |
+| Requeue skipped token | Recovery only | Assigned eligible counter |
+| View queue | All | Assigned services |
+| Dashboard/reports | All | Operational counts only |
+| Resolve prior-day/stranded token | Yes | No |
 
-Each operational account has one fixed issuer or counter assignment; multiple accounts can share a physical point across shifts. Only one authenticated operator may own an open counter at a time. Enforce authorization server-side, not just menu visibility. The read-only TV display does not have a staff role; restrict access to the LAN and validate the counter scope on the server.
+Each operational Counter Operator account has one fixed counter assignment; multiple accounts can share a physical counter across shifts. Administrators have no counter assignment. Only one authenticated operator may own an open counter at a time. Enforce authorization server-side, not just menu visibility. The self-service kiosk (`/kiosk/{slug}`) and read-only TV display (`/display`) do not have staff roles; restrict access to the LAN and validate scope on the server.
 
 ## 3. Master data requirements
 | ID | Screen | Required fields / behavior |
@@ -33,21 +32,21 @@ Each operational account has one fixed issuer or counter assignment; multiple ac
 | FR-02 | Service | Category, name, unique uppercase token prefix, display order, active status. Example REG, ADM, XR, CT. |
 | FR-03 | Token Issuer | Name, unique URL slug (persistent across renames), location, active status, token cutoff time (default 06:00 AM), working start/end time, 24-hour flag, separate assigned service checklist, Copy URL and Open Kiosk actions. Example OPD kiosk (`/kiosk/opd`): registration and OPD billing; Imaging kiosk (`/kiosk/imaging`): X-Ray, CT and MRI. |
 | FR-04 | Service Counter | Unique counter code, name, location, active status, assigned service checklist. A counter can serve several services. |
-| FR-05 | User | Name, unique username, password, role, assigned issuer/counter as applicable, active status. Admin creates accounts/resets passwords; users may change own password. No public signup. |
+| FR-05 | User | Name, unique username, password, role (`Administrator` or `Counter Operator`), assigned active service counter (required for `Counter Operator`, none for `Administrator`), active status. Admin creates accounts/resets passwords; users may change own password. No public signup. |
 | FR-05A | Organization Settings | Single-record admin settings (`organization_name` required, `logo_path` PNG/JPG/JPEG/WebP <= 2MB, optional `subtitle`, `address`, `website` HTTP/HTTPS, `phone`). Cached centrally and invalidated on update; applied dynamically across login, admin, counter, kiosk, display, reports, and thermal receipts. |
 | FR-05B | Token Print Settings | Single-record admin 80 mm thermal print designer (`layout_version`, `layout_config` JSON for paper width/margins, global typography, and 18 ordered elements with visibility, font, spacing, border, and logo overrides, plus editable English/Bangla instructions). Includes interactive Live Preview, Reset Selected Element, Reset to Default Template, Test Print (sample only), and Service Date disabled warning. Token number is always printed. |
 | FR-05C | Voice Announcement Settings | Admin settings stored on `organization_settings` (`voice_enabled`, `voice_name`, `voice_rate`, `voice_pitch`, `voice_volume`, `voice_repeat_count`), with dynamic browser voice selection, Test Voice, and Reset Defaults. Announces `[Prefix letter-by-letter] [Serial digit-by-digit], counter number [Whole Number].` |
 
 Masters used in transactions must not be hard-deleted. Mapping edits and deactivation must not strand unresolved tokens or disrupt a current counter claim. Use a clear validation error. Keep the prefix immutable once used (simpler than prefix versioning). An inactive category makes its services unavailable to new issuance and normal queue actions; block deactivation if unresolved tokens depend on it. All runtime eligibility checks must include active user, service, category, relevant mapping and issuer/counter as applicable.
 
-## 4. Token issuing (Self-Service Kiosk & Staff Desk)
-**FR-06**: Login-free self-service kiosks (`/kiosk/{slug}`) are LAN-restricted and display only active services mapped to the active issuer in an adaptive touch-friendly grid, with optional configurable medical icons (generic fallback when unset) and clear bilingual instructions ("Select your desired service" / "আপনার প্রয়োজনীয় সেবা নির্বাচন করুন"). A single tap disables service buttons immediately, validates issuer/category/service/mapping/active-counter on the server, and submits with a unique request ID per attempt; a retried request returns the already-issued token rather than creating another. Authenticated staff desk (`/issuer/tokens`) remains available for staff reprint and waiting-token cancellation.
+## 4. Token issuing (Self-Service Kiosk)
+**FR-06**: Login-free self-service kiosks (`/kiosk/{slug}`) are LAN-restricted and display only active services mapped to the active issuer in an adaptive touch-friendly grid, with optional configurable medical icons (generic fallback when unset) and clear bilingual instructions ("Select your desired service" / "আপনার প্রয়োজনীয় সেবা নির্বাচন করুন"). A single tap disables service buttons immediately, validates issuer/category/service/mapping/active-counter on the server, and submits with a unique request ID per attempt; a retried request returns the already-issued token rather than creating another.
 
 **FR-07**: Allocate a sequence per service per calculated token service date (`token_date`); all issuers for that service share the same sequence for the same service date even when their cutoff times differ. Service date = current Asia/Dhaka date + 1 day if current local time >= issuer `token_cutoff_time`, else current Asia/Dhaka date. Validate working hours server-side (normal, overnight with opening inclusive / closing exclusive, or explicit 24-hour) before issuing; outside working hours reject without incrementing sequence (preserving idempotent retries for already-committed keys). Format `PREFIX-001`, `PREFIX-002`, … `PREFIX-1000` (minimum three digits, never truncate). Do not reuse cancelled numbers. Token and sequence update plus ISSUE event commit atomically. Reject issue if no active mapped counter exists; the counter need not be open.
 
-**FR-08**: Save WAITING status before printing. Use isolated print-only 58/80mm receipt CSS (hospital name, prominent token number, service, local issue date/time, issuer/kiosk location, simple wait instruction; no counter number, personal data, or QR code). On the self-service kiosk, printing is invoked automatically once per committed token via Chrome Kiosk Mode (`--kiosk-printing`), then returns to service selection after ~3 seconds. On the staff desk, if cancelled or unavailable, offer reprint. Reprint is logged and never allocates a new number. A browser cannot confirm physical printing.
+**FR-08**: Save WAITING status before printing. Use isolated print-only 58/80mm receipt CSS (hospital name, prominent token number, service, local issue date/time, issuer/kiosk location, simple wait instruction; no counter number, personal data, or QR code). On the self-service kiosk, printing is invoked automatically once per committed token via Chrome Kiosk Mode (`--kiosk-printing`), then returns to service selection after ~3 seconds. A browser cannot confirm physical printing.
 
-**FR-09**: Issuer sees recent tokens for own issuer and may cancel only their own issued WAITING token with confirmation. Admin can cancel any WAITING token. Reject cancellation if already called/terminal. Keep audit event and optional short reason.
+**FR-09**: Admin can cancel any WAITING token via Token Details & Recovery with confirmation and optional short reason. Reject cancellation if already called/terminal. Keep audit event.
 
 ## 5. Counter and queue operations
 | ID | Action | Rules |

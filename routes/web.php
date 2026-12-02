@@ -4,7 +4,6 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DisplayController;
 use App\Http\Controllers\OrganizationLogoController;
 use App\Http\Controllers\ReportExportController;
-use App\Http\Controllers\TokenPrintController;
 use App\Livewire\Admin\CategoryManager;
 use App\Livewire\Admin\CounterManager;
 use App\Livewire\Admin\CounterPerformanceReport;
@@ -18,7 +17,6 @@ use App\Livewire\Admin\TokenPrintSettingsManager;
 use App\Livewire\Admin\UserManager;
 use App\Livewire\Admin\VoiceSettingsManager;
 use App\Livewire\Counter\QueueConsole;
-use App\Livewire\Issuer\TokenIssuance;
 use App\Livewire\Kiosk\SelfServiceKiosk;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -66,11 +64,6 @@ Route::middleware(['auth', 'active.user'])->group(function () {
         Route::get('/settings/organization', OrganizationSettingsManager::class)->name('settings.organization');
         Route::get('/settings/token-print', TokenPrintSettingsManager::class)->name('settings.token-print');
         Route::get('/settings/voice', VoiceSettingsManager::class)->name('settings.voice');
-    });
-
-    Route::prefix('issuer')->name('issuer.')->middleware('role:ISSUER')->group(function () {
-        Route::get('/tokens', TokenIssuance::class)->name('tokens');
-        Route::get('/tokens/{token}/print', [TokenPrintController::class, 'show'])->name('tokens.print');
     });
 
     Route::prefix('counter')->name('counter.')->middleware('role:COUNTER_OPERATOR')->group(function () {

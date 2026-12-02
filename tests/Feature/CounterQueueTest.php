@@ -40,8 +40,6 @@ class CounterQueueTest extends TestCase
 
     private User $admin;
 
-    private User $issuerUser;
-
     private User $op1;
 
     private User $op1Shift2;
@@ -57,7 +55,7 @@ class CounterQueueTest extends TestCase
         $this->opd = Service::create(['category_id' => $cat->id, 'name' => 'OPD Billing', 'token_prefix' => 'OPD', 'display_order' => 2, 'is_active' => true]);
         $this->xr = Service::create(['category_id' => $cat->id, 'name' => 'X-Ray', 'token_prefix' => 'XR', 'display_order' => 3, 'is_active' => true]);
 
-        $this->issuer = Issuer::create(['name' => 'Main Issuer', 'is_active' => true, 'is_24_hours' => true, 'token_cutoff_time' => '23:59:59']);
+        $this->issuer = Issuer::create(['name' => 'Main Issuer', 'slug' => 'main', 'is_active' => true, 'is_24_hours' => true, 'token_cutoff_time' => '23:59:59']);
         $this->issuer->services()->sync([$this->reg->id, $this->opd->id, $this->xr->id]);
 
         $this->c01 = Counter::create(['code' => 'C01', 'name' => 'Counter 1', 'is_active' => true]);
@@ -74,15 +72,6 @@ class CounterQueueTest extends TestCase
             'username' => 'admin',
             'password' => 'Secret123!',
             'role' => UserRole::ADMIN,
-            'is_active' => true,
-        ]);
-
-        $this->issuerUser = User::create([
-            'name' => 'Issuer',
-            'username' => 'issuer',
-            'password' => 'Secret123!',
-            'role' => UserRole::ISSUER,
-            'issuer_id' => $this->issuer->id,
             'is_active' => true,
         ]);
 
@@ -137,10 +126,10 @@ class CounterQueueTest extends TestCase
         $queue = app(QueueService::class);
 
         $t0 = CarbonImmutable::parse('2026-12-01 09:00:00', 'Asia/Dhaka');
-        $xr1 = $issuance->issueToken($this->issuerUser, $this->xr->id, (string) Str::uuid(), $t0)['token'];
-        $reg1 = $issuance->issueToken($this->issuerUser, $this->reg->id, (string) Str::uuid(), $t0->addSeconds(5))['token'];
-        $opd1 = $issuance->issueToken($this->issuerUser, $this->opd->id, (string) Str::uuid(), $t0->addSeconds(10))['token'];
-        $reg2 = $issuance->issueToken($this->issuerUser, $this->reg->id, (string) Str::uuid(), $t0->addSeconds(15))['token'];
+        $xr1 = $issuance->issueKioskToken($this->issuer->slug, $this->xr->id, (string) Str::uuid(), $t0)['token'];
+        $reg1 = $issuance->issueKioskToken($this->issuer->slug, $this->reg->id, (string) Str::uuid(), $t0->addSeconds(5))['token'];
+        $opd1 = $issuance->issueKioskToken($this->issuer->slug, $this->opd->id, (string) Str::uuid(), $t0->addSeconds(10))['token'];
+        $reg2 = $issuance->issueKioskToken($this->issuer->slug, $this->reg->id, (string) Str::uuid(), $t0->addSeconds(15))['token'];
 
         $queue->openCounter($this->op1);
         $queue->openCounter($this->op2);
@@ -207,7 +196,7 @@ class CounterQueueTest extends TestCase
         $queue = app(QueueService::class);
 
         $now = CarbonImmutable::now('Asia/Dhaka');
-        $reg1 = $issuance->issueToken($this->issuerUser, $this->reg->id, (string) Str::uuid(), $now)['token'];
+        $reg1 = $issuance->issueKioskToken($this->issuer->slug, $this->reg->id, (string) Str::uuid(), $now)['token'];
 
         $queue->openCounter($this->op1);
 
@@ -236,8 +225,8 @@ class CounterQueueTest extends TestCase
         $yesterday = CarbonImmutable::parse('2026-11-30 15:00:00', 'Asia/Dhaka');
         $today = CarbonImmutable::parse('2026-12-01 09:00:00', 'Asia/Dhaka');
 
-        $oldWait = $issuance->issueToken($this->issuerUser, $this->reg->id, (string) Str::uuid(), $yesterday)['token'];
-        $oldCall = $issuance->issueToken($this->issuerUser, $this->reg->id, (string) Str::uuid(), $yesterday->addMinute())['token'];
+        $oldWait = $issuance->issueKioskToken($this->issuer->slug, $this->reg->id, (string) Str::uuid(), $yesterday)['token'];
+        $oldCall = $issuance->issueKioskToken($this->issuer->slug, $this->reg->id, (string) Str::uuid(), $yesterday->addMinute())['token'];
 
         $queue->openCounter($this->op1, $yesterday);
         $queue->callNext($this->op1, (string) Str::uuid(), $yesterday->addMinutes(2)); // claims oldWait
@@ -256,7 +245,7 @@ class CounterQueueTest extends TestCase
         $this->assertSame(TokenStatus::CANCELLED, $cancelledOld->status);
 
         // Admin recovery of stranded CALLED token
-        $todayTok = $issuance->issueToken($this->issuerUser, $this->reg->id, (string) Str::uuid(), $today)['token'];
+        $todayTok = $issuance->issueKioskToken($this->issuer->slug, $this->reg->id, (string) Str::uuid(), $today)['token'];
         $queue->callNext($this->op2, (string) Str::uuid(), $today->addMinute());
 
         $recovered = $queue->adminResolveStrandedCalledToken(
@@ -286,7 +275,7 @@ class CounterQueueTest extends TestCase
             'issuer_id' => $this->issuer->id,
             'counter_id' => $this->c01->id,
             'status' => TokenStatus::CALLED,
-            'issued_by' => $this->issuerUser->id,
+            'issued_by' => null,
             'issued_at' => $now,
             'queued_at' => $now,
             'last_updated_by' => $this->op1->id,
@@ -304,7 +293,7 @@ class CounterQueueTest extends TestCase
             'issuer_id' => $this->issuer->id,
             'counter_id' => $this->c01->id,
             'status' => TokenStatus::CALLED,
-            'issued_by' => $this->issuerUser->id,
+            'issued_by' => null,
             'issued_at' => $now,
             'queued_at' => $now,
             'last_updated_by' => $this->op1->id,
@@ -319,8 +308,8 @@ class CounterQueueTest extends TestCase
         $queue = app(QueueService::class);
 
         $t0 = CarbonImmutable::parse('2026-12-01 10:00:00', 'Asia/Dhaka');
-        $tok1 = $issuance->issueToken($this->issuerUser, $this->reg->id, (string) Str::uuid(), $t0)['token'];
-        $tok2 = $issuance->issueToken($this->issuerUser, $this->reg->id, (string) Str::uuid(), $t0->addSeconds(5))['token'];
+        $tok1 = $issuance->issueKioskToken($this->issuer->slug, $this->reg->id, (string) Str::uuid(), $t0)['token'];
+        $tok2 = $issuance->issueKioskToken($this->issuer->slug, $this->reg->id, (string) Str::uuid(), $t0->addSeconds(5))['token'];
 
         $queue->openCounter($this->op1, $t0);
         $queue->callNext($this->op1, (string) Str::uuid(), $t0->addSeconds(10));

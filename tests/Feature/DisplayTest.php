@@ -29,7 +29,7 @@ class DisplayTest extends TestCase
 
     private Counter $c06;
 
-    private User $issuerUser;
+    private Issuer $issuer;
 
     private User $op1;
 
@@ -43,8 +43,8 @@ class DisplayTest extends TestCase
         $this->reg = Service::create(['category_id' => $cat->id, 'name' => 'Registration', 'token_prefix' => 'REG', 'display_order' => 1, 'is_active' => true]);
         $this->xr = Service::create(['category_id' => $cat->id, 'name' => 'X-Ray', 'token_prefix' => 'XR', 'display_order' => 2, 'is_active' => true]);
 
-        $issuer = Issuer::create(['name' => 'Main Issuer', 'is_active' => true, 'is_24_hours' => true, 'token_cutoff_time' => '23:59:59']);
-        $issuer->services()->sync([$this->reg->id, $this->xr->id]);
+        $this->issuer = Issuer::create(['name' => 'Main Issuer', 'slug' => 'main-disp', 'is_active' => true, 'is_24_hours' => true, 'token_cutoff_time' => '23:59:59']);
+        $this->issuer->services()->sync([$this->reg->id, $this->xr->id]);
 
         $this->c01 = Counter::create(['code' => 'C01', 'name' => 'Counter 1', 'is_active' => true]);
         $this->c01->services()->sync([$this->reg->id]);
@@ -54,15 +54,6 @@ class DisplayTest extends TestCase
 
         $this->c06 = Counter::create(['code' => 'C06', 'name' => 'Counter 6', 'is_active' => true]);
         $this->c06->services()->sync([$this->xr->id]);
-
-        $this->issuerUser = User::create([
-            'name' => 'Issuer',
-            'username' => 'issuer',
-            'password' => 'Secret123!',
-            'role' => UserRole::ISSUER,
-            'issuer_id' => $issuer->id,
-            'is_active' => true,
-        ]);
 
         $this->op1 = User::create([
             'name' => 'Op 1',
@@ -106,9 +97,9 @@ class DisplayTest extends TestCase
         $now = CarbonImmutable::now('UTC');
 
         // Issue REG-001 (for C01, out of scope) and XR-001 (for C05, in scope)
-        $issuance->issueToken($this->issuerUser, $this->reg->id, (string) Str::uuid(), $now);
-        $xr1 = $issuance->issueToken($this->issuerUser, $this->xr->id, (string) Str::uuid(), $now)['token'];
-        $xr2 = $issuance->issueToken($this->issuerUser, $this->xr->id, (string) Str::uuid(), $now->addSecond())['token'];
+        $issuance->issueKioskToken($this->issuer->slug, $this->reg->id, (string) Str::uuid(), $now);
+        $xr1 = $issuance->issueKioskToken($this->issuer->slug, $this->xr->id, (string) Str::uuid(), $now)['token'];
+        $xr2 = $issuance->issueKioskToken($this->issuer->slug, $this->xr->id, (string) Str::uuid(), $now->addSecond())['token'];
 
         $queue->openCounter($this->op1, $now);
         $queue->openCounter($this->op5, $now);

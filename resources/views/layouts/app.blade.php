@@ -112,7 +112,7 @@
                     <div class="flex items-center gap-3 text-sm">
                         <div class="text-right">
                             <div class="font-medium text-slate-900">{{ $user->name }}</div>
-                            <div class="text-xs text-slate-500">{{ $user->role->label() }}</div>
+                            <div class="text-xs text-slate-500">{{ $user->roleLabel() }}</div>
                         </div>
 
                         <a href="{{ route('profile.password') }}"

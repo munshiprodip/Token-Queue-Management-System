@@ -23,24 +23,6 @@ use Illuminate\Validation\ValidationException;
 class TokenIssuanceService
 {
     /**
-     * Issue a new token atomically or return the existing token for a matching idempotency key.
-     *
-     * @return array{token: Token, reused: bool, open_counters_count: int}
-     */
-    public function issueToken(User $actor, int $serviceId, string $requestKey, ?CarbonInterface $now = null): array
-    {
-        $cleanKey = $this->validateRequestKey($requestKey);
-
-        if (! $actor->is_active || $actor->role !== UserRole::ISSUER || ! $actor->issuer_id) {
-            throw ValidationException::withMessages([
-                'service_id' => 'Only an active user assigned to a token issuer may issue tokens.',
-            ]);
-        }
-
-        return $this->issueFromIssuer($actor, (int) $actor->issuer_id, $serviceId, $cleanKey, $now);
-    }
-
-    /**
      * Issue a new token from an unauthenticated self-service kiosk identified by issuer slug.
      *
      * @return array{token: Token, reused: bool, open_counters_count: int}
@@ -212,51 +194,6 @@ class TokenIssuanceService
         });
     }
 
-    public function recordReprint(User $actor, int $tokenId, ?string $requestKey = null): Token
-    {
-        if (! $actor->is_active || $actor->role !== UserRole::ISSUER || ! $actor->issuer_id) {
-            throw ValidationException::withMessages([
-                'token' => 'Unauthorized to reprint tokens.',
-            ]);
-        }
-
-        $scopedKey = $requestKey ? hash('sha256', "reprint:{$actor->id}:{$tokenId}:".trim($requestKey)) : null;
-
-        return DbTransaction::run(function () use ($actor, $tokenId, $scopedKey): Token {
-            $token = Token::query()->with(['service', 'issuer'])->findOrFail($tokenId);
-
-            if ($token->issuer_id !== $actor->issuer_id) {
-                throw ValidationException::withMessages([
-                    'token' => 'You can only reprint tokens issued at your assigned issuer.',
-                ]);
-            }
-
-            if (! $token->issuer || ! IssuerSchedule::isWithinWorkingHours($token->issuer)) {
-                throw ValidationException::withMessages([
-                    'token' => 'Reprinting is closed outside this issuing point\'s working hours.',
-                ]);
-            }
-
-            if ($scopedKey && TokenEvent::query()->where('request_key', $scopedKey)->exists()) {
-                return $token;
-            }
-
-            TokenEvent::create([
-                'token_id' => $token->id,
-                'event_type' => TokenEventType::REPRINT,
-                'old_status' => $token->status,
-                'new_status' => $token->status,
-                'counter_id' => $token->counter_id,
-                'action_by' => $actor->id,
-                'action_at' => TqmsTime::nowUtc(),
-                'reason' => null,
-                'request_key' => $scopedKey,
-            ]);
-
-            return $token;
-        });
-    }
-
     public function cancelWaitingToken(User $actor, int $tokenId, ?string $reason = null, ?string $requestKey = null): Token
     {
         if (! $actor->is_active) {
@@ -288,13 +225,7 @@ class TokenIssuanceService
                 Token::query()->with(['service', 'issuer'])->whereKey($tokenId)
             )->firstOrFail();
 
-            if ($actor->role === UserRole::ISSUER) {
-                if ($token->issuer_id !== $actor->issuer_id || $token->issued_by !== $actor->id) {
-                    throw ValidationException::withMessages([
-                        'token' => 'You may only cancel WAITING tokens that you issued.',
-                    ]);
-                }
-            } elseif ($actor->role !== UserRole::ADMIN) {
+            if ($actor->role !== UserRole::ADMIN) {
                 throw ValidationException::withMessages([
                     'token' => 'You are not authorized to cancel tokens.',
                 ]);

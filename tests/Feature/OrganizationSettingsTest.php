@@ -26,7 +26,7 @@ class OrganizationSettingsTest extends TestCase
 
     private User $admin;
 
-    private User $issuerUser;
+    private User $operatorUser;
 
     private Issuer $issuer;
 
@@ -62,12 +62,12 @@ class OrganizationSettingsTest extends TestCase
             'is_active' => true,
         ]);
 
-        $this->issuerUser = User::create([
-            'name' => 'Issuer User',
-            'username' => 'issuer1',
+        $this->operatorUser = User::create([
+            'name' => 'Counter Operator',
+            'username' => 'op1',
             'password' => 'Secret123!',
-            'role' => UserRole::ISSUER,
-            'issuer_id' => $this->issuer->id,
+            'role' => UserRole::COUNTER_OPERATOR,
+            'counter_id' => $c01->id,
             'is_active' => true,
         ]);
     }
@@ -76,7 +76,7 @@ class OrganizationSettingsTest extends TestCase
     {
         $this->get('/admin/settings/organization')->assertRedirect(route('login'));
 
-        $this->actingAs($this->issuerUser);
+        $this->actingAs($this->operatorUser);
         $this->get('/admin/settings/organization')->assertForbidden();
         Livewire::test(OrganizationSettingsManager::class)->assertForbidden();
     }
@@ -126,15 +126,23 @@ class OrganizationSettingsTest extends TestCase
             ]);
 
         // Thermal print receipt reflects dynamic settings
-        $token = app(TokenIssuanceService::class)->issueToken($this->issuerUser, $this->reg->id, (string) Str::uuid())['token'];
-        $this->actingAs($this->issuerUser)
-            ->get(route('issuer.tokens.print', $token))
-            ->assertOk()
-            ->assertSee($longName)
-            ->assertSee('Compassionate Care 24/7')
-            ->assertSee('123 Hospital Road, Sirajganj')
-            ->assertSee('Tel: +880-1700-000000')
-            ->assertSee('https://hospital.example.org');
+        $token = app(TokenIssuanceService::class)->issueKioskToken($this->issuer->slug, $this->reg->id, (string) Str::uuid())['token'];
+        $receiptHtml = view('partials.token-receipt', [
+            'tokenData' => [
+                'token_no' => $token->token_no,
+                'service_name' => $token->service?->name ?? '',
+                'service_date_formatted' => '02 Dec 2026',
+                'issued_date_local' => '02 Dec 2026',
+                'issued_time_local' => '10:00:00 AM',
+                'issuer_name' => $token->issuer?->name ?? '',
+                'issuer_location' => $token->issuer?->location ?? '',
+            ],
+        ])->render();
+        $this->assertStringContainsString(e($longName), $receiptHtml);
+        $this->assertStringContainsString('Compassionate Care 24/7', $receiptHtml);
+        $this->assertStringContainsString('123 Hospital Road, Sirajganj', $receiptHtml);
+        $this->assertStringContainsString('Tel: +880-1700-000000', $receiptHtml);
+        $this->assertStringContainsString('https://hospital.example.org', $receiptHtml);
 
         auth()->logout();
         $this->get('/login')->assertOk()->assertSee($longName);
@@ -214,11 +222,19 @@ class OrganizationSettingsTest extends TestCase
         $response->assertDontSee('<script>alert(1)</script>', false);
         $response->assertSee('&lt;script&gt;alert(1)&lt;/script&gt; Hospital', false);
 
-        $token = app(TokenIssuanceService::class)->issueToken($this->issuerUser, $this->reg->id, (string) Str::uuid())['token'];
-        $print = $this->actingAs($this->issuerUser)
-            ->get(route('issuer.tokens.print', $token))
-            ->assertOk();
-        $print->assertDontSee('Tel:');
-        $print->assertDontSee('<script>alert(1)</script>', false);
+        $token = app(TokenIssuanceService::class)->issueKioskToken($this->issuer->slug, $this->reg->id, (string) Str::uuid())['token'];
+        $receiptHtml = view('partials.token-receipt', [
+            'tokenData' => [
+                'token_no' => $token->token_no,
+                'service_name' => $token->service?->name ?? '',
+                'service_date_formatted' => '02 Dec 2026',
+                'issued_date_local' => '02 Dec 2026',
+                'issued_time_local' => '10:00:00 AM',
+                'issuer_name' => $token->issuer?->name ?? '',
+                'issuer_location' => $token->issuer?->location ?? '',
+            ],
+        ])->render();
+        $this->assertStringNotContainsString('Tel:', $receiptHtml);
+        $this->assertStringNotContainsString('<script>alert(1)</script>', $receiptHtml);
     }
 }

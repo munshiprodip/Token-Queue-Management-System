@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Enums\UserRole;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -17,7 +18,7 @@ class EnsureUserIsActive
             return redirect()->route('login');
         }
 
-        if (! $user->is_active) {
+        if (! $user->is_active || ! ($user->role instanceof UserRole)) {
             Auth::logout();
 
             if ($request->hasSession()) {
@@ -26,11 +27,11 @@ class EnsureUserIsActive
             }
 
             if ($request->expectsJson()) {
-                return response()->json(['message' => 'Your account is inactive.'], 403);
+                return response()->json(['message' => 'Your account is inactive or its role is no longer supported.'], 403);
             }
 
             return redirect()->route('login')
-                ->withErrors(['username' => 'Your account has been deactivated. Contact an administrator.']);
+                ->withErrors(['username' => 'Your account has been deactivated or its role is no longer supported. Contact an administrator.']);
         }
 
         return $next($request);

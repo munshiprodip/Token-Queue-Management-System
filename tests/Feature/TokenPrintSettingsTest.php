@@ -29,7 +29,7 @@ class TokenPrintSettingsTest extends TestCase
 
     private User $admin;
 
-    private User $issuerUser;
+    private User $operatorUser;
 
     private Issuer $issuer;
 
@@ -65,12 +65,12 @@ class TokenPrintSettingsTest extends TestCase
             'is_active' => true,
         ]);
 
-        $this->issuerUser = User::create([
-            'name' => 'Issuer User',
-            'username' => 'issuer1',
+        $this->operatorUser = User::create([
+            'name' => 'Counter Operator',
+            'username' => 'op1',
             'password' => 'Secret123!',
-            'role' => UserRole::ISSUER,
-            'issuer_id' => $this->issuer->id,
+            'role' => UserRole::COUNTER_OPERATOR,
+            'counter_id' => $c01->id,
             'is_active' => true,
         ]);
     }
@@ -79,7 +79,7 @@ class TokenPrintSettingsTest extends TestCase
     {
         $this->get('/admin/settings/token-print')->assertRedirect(route('login'));
 
-        $this->actingAs($this->issuerUser);
+        $this->actingAs($this->operatorUser);
         $this->get('/admin/settings/token-print')->assertForbidden();
         Livewire::test(TokenPrintSettingsManager::class)->assertForbidden();
     }
@@ -195,16 +195,23 @@ class TokenPrintSettingsTest extends TestCase
             ->assertSet('issuedReceipt.token_no', 'REG-001');
 
         $token = Token::firstOrFail();
-        $this->actingAs($this->issuerUser)
-            ->get(route('issuer.tokens.print', $token))
-            ->assertOk()
-            ->assertSee('REG-001')
-            ->assertDontSee('Test Hospital')
-            ->assertDontSee('SERVICE DATE:')
-            ->assertDontSee('Issued Date:')
-            ->assertDontSee('Issued Time:')
-            ->assertDontSee('Issuer:')
-            ->assertDontSee('border-top: 1px dashed #000000');
+        $tokenData = [
+            'token_no' => $token->token_no,
+            'service_name' => $token->service?->name ?? '',
+            'service_date_formatted' => '02 Dec 2026',
+            'issued_date_local' => '02 Dec 2026',
+            'issued_time_local' => '10:00:00 AM',
+            'issuer_name' => $token->issuer?->name ?? '',
+            'issuer_location' => $token->issuer?->location ?? '',
+        ];
+        $receiptHtml = view('partials.token-receipt', ['tokenData' => $tokenData])->render();
+        $this->assertStringContainsString('REG-001', $receiptHtml);
+        $this->assertStringNotContainsString('Test Hospital', $receiptHtml);
+        $this->assertStringNotContainsString('SERVICE DATE:', $receiptHtml);
+        $this->assertStringNotContainsString('Issued Date:', $receiptHtml);
+        $this->assertStringNotContainsString('Issued Time:', $receiptHtml);
+        $this->assertStringNotContainsString('Issuer:', $receiptHtml);
+        $this->assertStringNotContainsString('border-top: 1px dashed #000000', $receiptHtml);
     }
 
     public function test_custom_instructions_xss_escaping_blank_handling_and_reset_defaults(): void
@@ -217,15 +224,22 @@ class TokenPrintSettingsTest extends TestCase
             ->call('save')
             ->assertHasNoErrors();
 
-        $token = app(TokenIssuanceService::class)->issueToken($this->issuerUser, $this->reg->id, (string) Str::uuid())['token'];
+        $token = app(TokenIssuanceService::class)->issueKioskToken($this->issuer->slug, $this->reg->id, (string) Str::uuid())['token'];
+        $tokenData = [
+            'token_no' => $token->token_no,
+            'service_name' => $token->service?->name ?? '',
+            'service_date_formatted' => '02 Dec 2026',
+            'issued_date_local' => '02 Dec 2026',
+            'issued_time_local' => '10:00:00 AM',
+            'issuer_name' => $token->issuer?->name ?? '',
+            'issuer_location' => $token->issuer?->location ?? '',
+        ];
 
-        $print = $this->actingAs($this->issuerUser)
-            ->get(route('issuer.tokens.print', $token))
-            ->assertOk();
+        $receiptHtml = view('partials.token-receipt', ['tokenData' => $tokenData])->render();
 
-        $print->assertDontSee('<script>alert(1)</script>', false);
-        $print->assertSee('&lt;script&gt;alert(1)&lt;/script&gt; Please wait.', false);
-        $print->assertDontSee(TokenPrintSettingsService::DEFAULT_BANGLA_INSTRUCTION);
+        $this->assertStringNotContainsString('<script>alert(1)</script>', $receiptHtml);
+        $this->assertStringContainsString('&lt;script&gt;alert(1)&lt;/script&gt; Please wait.', $receiptHtml);
+        $this->assertStringNotContainsString(TokenPrintSettingsService::DEFAULT_BANGLA_INSTRUCTION, $receiptHtml);
 
         $this->actingAs($this->admin);
         Livewire::test(TokenPrintSettingsManager::class)
@@ -234,10 +248,9 @@ class TokenPrintSettingsTest extends TestCase
             ->assertSet('english_instruction', TokenPrintSettingsService::DEFAULT_ENGLISH_INSTRUCTION)
             ->assertSet('bangla_instruction', TokenPrintSettingsService::DEFAULT_BANGLA_INSTRUCTION);
 
-        $this->actingAs($this->issuerUser)
-            ->get(route('issuer.tokens.print', $token))
-            ->assertOk()
-            ->assertSee(TokenPrintSettingsService::DEFAULT_ENGLISH_INSTRUCTION)
-            ->assertSee(TokenPrintSettingsService::DEFAULT_BANGLA_INSTRUCTION);
+        $resetHtml = view('partials.token-receipt', ['tokenData' => $tokenData])->render();
+
+        $this->assertStringContainsString(TokenPrintSettingsService::DEFAULT_ENGLISH_INSTRUCTION, $resetHtml);
+        $this->assertStringContainsString(TokenPrintSettingsService::DEFAULT_BANGLA_INSTRUCTION, $resetHtml);
     }
 }

@@ -372,22 +372,34 @@ class MasterDataService
         return DbTransaction::run(function () use ($userId, $data, $actingAdminId): User {
             $name = trim((string) $data['name']);
             $username = Str::lower(trim((string) $data['username']));
-            $role = UserRole::from((string) $data['role']);
-            $isActive = (bool) ($data['is_active'] ?? true);
-
-            $issuerId = $role === UserRole::ISSUER ? ((int) ($data['issuer_id'] ?? 0) ?: null) : null;
-            $counterId = $role === UserRole::COUNTER_OPERATOR ? ((int) ($data['counter_id'] ?? 0) ?: null) : null;
-
-            if ($role === UserRole::ISSUER && ! $issuerId) {
+            $role = UserRole::tryFrom((string) ($data['role'] ?? ''));
+            if (! $role) {
                 throw ValidationException::withMessages([
-                    'issuer_id' => 'An assigned token issuer is required for the Issuer role.',
+                    'role' => 'Selected user role is invalid or no longer supported.',
                 ]);
             }
 
-            if ($role === UserRole::COUNTER_OPERATOR && ! $counterId) {
-                throw ValidationException::withMessages([
-                    'counter_id' => 'An assigned counter is required for the Counter Operator role.',
-                ]);
+            $isActive = (bool) ($data['is_active'] ?? true);
+
+            $counterId = $role === UserRole::COUNTER_OPERATOR ? ((int) ($data['counter_id'] ?? 0) ?: null) : null;
+
+            if ($role === UserRole::COUNTER_OPERATOR) {
+                if (! $counterId) {
+                    throw ValidationException::withMessages([
+                        'counter_id' => 'An assigned service counter is required for the Counter Operator role.',
+                    ]);
+                }
+
+                $activeCounterExists = Counter::query()
+                    ->whereKey($counterId)
+                    ->where('is_active', true)
+                    ->exists();
+
+                if (! $activeCounterExists) {
+                    throw ValidationException::withMessages([
+                        'counter_id' => 'The assigned service counter must be active.',
+                    ]);
+                }
             }
 
             if ($userId) {
@@ -424,7 +436,7 @@ class MasterDataService
                     'name' => $name,
                     'username' => $username,
                     'role' => $role,
-                    'issuer_id' => $issuerId,
+                    'issuer_id' => null,
                     'counter_id' => $counterId,
                     'is_active' => $isActive,
                 ];
@@ -443,7 +455,7 @@ class MasterDataService
                 'username' => $username,
                 'password' => (string) $data['password'],
                 'role' => $role,
-                'issuer_id' => $issuerId,
+                'issuer_id' => null,
                 'counter_id' => $counterId,
                 'is_active' => $isActive,
             ]);
