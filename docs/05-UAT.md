@@ -39,6 +39,7 @@ Use an isolated test database. Use deterministic fixtures and freeze time where 
 | U33 | Admin updates Organization Settings and logo; check login, kiosk, display, reports, and thermal receipt | Cached settings invalidate immediately; logo/name/subtitle sync on kiosk & display without manual refresh; empty optional fields hidden on receipts |
 | U34 | Admin customizes 80mm paper/margins, element visibility, ordering, fonts/borders, uses Test Print & Reset | Live preview & kiosk/reprint match saved layout; dangling separators suppressed; Test Print creates no tokens; token number always printed |
 | U35 | Admin configures Voice Announcement settings & tests voice; display announces `[Prefix] [Digits], counter number [N].` | Dynamic prefix/digit/counter formatting accurate; natural English female voice prioritized with fallback; sequential queue & event-ID deduplication preserved |
+| U36 | Kiosk hidden logo double-tap exit (single tap, double tap, blocked during issue/print, MV3 extension) | Single tap does nothing; double tap within 400 ms dispatches `tqms-kiosk-exit` (blocked while `submitting`/`printing`); MV3 extension closes only the requesting kiosk window |
 
 ## Real MySQL concurrency gate
 | ID | Parallel operation | Required invariant |

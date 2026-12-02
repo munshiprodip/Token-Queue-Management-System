@@ -24,7 +24,11 @@
 - `php artisan migrate:fresh`, `php artisan migrate:rollback`, `php artisan migrate` — passed on SQLite.
 - `php artisan db:seed --class=LocalDemoSeeder` — seeded local demo categories, services, issuers, counters, and role accounts.
 - `npm run build` — Vite production build succeeded (`public/build/manifest.json`).
-- `php artisan test` — **51 passed (438 assertions)** on SQLite (including expanded `TokenPrintSettingsTest`); **1 skipped** (`MySqlConcurrencyTest` when `MYSQL_TEST_DATABASE` is not configured).
+- `php artisan test` — **53 passed (456 assertions)** on SQLite (including `ProductionSeedTest`); **1 skipped** (`MySqlConcurrencyTest` when `MYSQL_TEST_DATABASE` is not configured).
+- **Change Request 07 (Touch-Screen Kiosk Exit on Logo Double Tap) Applied:**
+  - Added hidden `pointerup` double-tap (`40–400 ms`) handler on `#kiosk-org-logo` in `self-service-kiosk.blade.php` with `touch-action: manipulation` (no zoom, no visible exit button/tooltip/dialog), blocked while `submitting`, `printing`, or `$wire.issuedReceipt` is active.
+  - Added offline Manifest V3 Chrome extension (`kiosk-extension/manifest.json`, `content.js`, `background.js`) with `permissions: []` that validates `/kiosk/{slug}` origin/path and closes only the requesting window via `chrome.windows.remove(sender.tab.windowId)`.
+  - Documented one-time extension installation in `KIOSK-SETUP.md`.
 - **Change Request 06 (Customizable 80 mm Thermal Token Print Designer) Applied:**
   - Added `layout_version` and `layout_config` JSON to `token_print_settings` (backfilling existing boolean toggles safely) and `App\Support\TokenPrintLayout` with allowlisted fonts/styles/alignments, paper+margin validation, and `mergeWithDefaults()`.
   - Locally hosted open-source WOFF2 web fonts (`Roboto`, `Inter`, `Noto Sans Bengali`, `Hind Siliguri`) under `public/fonts/` with `public/fonts/fonts.css` and `LICENSES.txt` (zero CDN dependency); kiosk and print views await `document.fonts.ready` and logo load before printing.

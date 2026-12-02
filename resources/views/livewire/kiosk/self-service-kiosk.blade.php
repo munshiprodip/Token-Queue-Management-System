@@ -1,14 +1,36 @@
 <div @if(! $issuedReceipt) wire:poll.5s @endif
      x-data="{
         submitting: false,
+        printing: false,
         resetTimer: null,
+        lastLogoTapAt: 0,
         init() {
             window.__kioskPrintedNonces = window.__kioskPrintedNonces || new Set();
+        },
+        handleLogoTap(e) {
+            if (e && e.isPrimary === false) return;
+            if (e && e.pointerType === 'mouse' && e.button !== 0) return;
+            if (this.submitting || this.printing || $wire.issuedReceipt) {
+                this.lastLogoTapAt = 0;
+                return;
+            }
+            const now = Date.now();
+            const delta = now - this.lastLogoTapAt;
+            if (this.lastLogoTapAt > 0 && delta >= 40 && delta <= 400) {
+                this.lastLogoTapAt = 0;
+                window.dispatchEvent(new CustomEvent('tqms-kiosk-exit'));
+                try {
+                    window.close();
+                } catch (_) {}
+                return;
+            }
+            this.lastLogoTapAt = now;
         },
         handlePrint(nonce) {
             if (!nonce || window.__kioskPrintedNonces.has(nonce)) {
                 return;
             }
+            this.printing = true;
             window.__kioskPrintedNonces.add(nonce);
             if (window.__kioskPrintedNonces.size > 50) {
                 const first = window.__kioskPrintedNonces.values().next().value;
@@ -26,6 +48,7 @@
                             // Do not fail or re-issue if browser print throws
                         }
                         this.resetTimer = setTimeout(() => {
+                            this.printing = false;
                             this.submitting = false;
                             $wire.resetForNextPatient();
                         }, 3000);
@@ -62,7 +85,11 @@
     <div class="kiosk-screen-only min-h-screen flex flex-col justify-between p-6 sm:p-10 max-w-6xl mx-auto">
         <header class="bg-white rounded-2xl border border-slate-200 shadow-sm px-6 py-5 flex flex-wrap items-center justify-between gap-4">
             <div class="flex items-center gap-4 min-w-0">
-                @include('partials.org-logo', ['sizeClass' => 'w-14 h-14', 'textClass' => 'text-2xl'])
+                <div id="kiosk-org-logo"
+                     x-on:pointerup="handleLogoTap($event)"
+                     style="touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;">
+                    @include('partials.org-logo', ['sizeClass' => 'w-14 h-14', 'textClass' => 'text-2xl'])
+                </div>
                 <div class="min-w-0">
                     <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 break-words">{{ $org['organization_name'] }}</h1>
                     @if(! empty($org['subtitle']))

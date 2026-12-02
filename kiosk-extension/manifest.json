@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "KYAMCH TQMS Kiosk Exit",
+  "version": "1.0.0",
+  "description": "Closes only the active KYAMCH TQMS self-service kiosk window when the hidden logo double-tap exit gesture is triggered.",
+  "permissions": [],
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/kiosk/*",
+        "https://*/kiosk/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "background": {
+    "service_worker": "background.js"
+  }
+}

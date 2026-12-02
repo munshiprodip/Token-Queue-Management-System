@@ -48,12 +48,28 @@ If Chrome prompts or ignores `--kiosk-printing` due to managed browser policies,
 - **String (`REG_SZ`):** `DefaultPrinterSelection` = `{"kind": "local", "namePattern": ".*"}` (or match your exact printer name pattern, e.g., `EPSON TM-T82`)
 - **DWORD:** `DisablePrintPreview` = `1` (or rely on `--kiosk-printing`)
 
-## 5. Optional Automatic Startup After Windows Login
+## 5. Touch-Screen Kiosk Exit Extension (One-Time Setup)
+Because Google Chrome blocks `window.close()` on top-level `--kiosk` windows, a minimal offline Manifest V3 extension is included in `kiosk-extension/` so staff can exit to the Windows desktop by **double-tapping the organization logo** (within 400 ms) without a keyboard.
+
+1. Copy the `kiosk-extension` folder from the TQMS repository to the kiosk PC (e.g. `C:\KYAMCH-Kiosk\kiosk-extension`).
+2. Launch Chrome once using the dedicated kiosk profile **without** `--kiosk`:
+   ```
+   "C:\Program Files\Google\Chrome\Application\chrome.exe" --user-data-dir="C:\KYAMCH-Kiosk\chrome-profile"
+   ```
+3. Open `chrome://extensions`.
+4. Enable **Developer mode** (top-right toggle).
+5. Click **Load unpacked** and select `C:\KYAMCH-Kiosk\kiosk-extension`.
+6. Close that Chrome window.
+7. Launch the `KYAMCH Token Kiosk` shortcut normally.
+   - Single tap on the organization logo does nothing.
+   - Double-tap (within 400 ms) closes **only** the current kiosk window (blocked while token generation or printing is in progress).
+
+## 6. Optional Automatic Startup After Windows Login
 1. Press `Win + R`, type `shell:startup`, and press **Enter**.
 2. Copy the `KYAMCH Token Kiosk` shortcut into the Startup folder.
 3. Configure Windows auto-login for a restricted standard (non-admin) kiosk Windows account if unattended boot-to-kiosk is desired.
 
-## 6. Operational Notes
+## 7. Operational Notes
 - **Printer Failures:** If the printer runs out of paper or is disconnected, the token is still safely committed in the database. Staff can view/reprint tokens from the authenticated desk (`/issuer/tokens`, subject to the issuer's configured working hours) or review them in **Admin → Token Details**.
 - **Automatic Schedule Updates:** The kiosk polls status every 5 seconds (`wire:poll.5s`) and automatically opens, closes ("Token Issuing Closed"), or rolls over the displayed Token Service Date at the configured cutoff without manual browser refresh.
-- **Exiting Kiosk Mode (Maintenance):** Press `Alt + F4` on an attached keyboard.
+- **Exiting Kiosk Mode (Maintenance):** Double-tap the organization logo on the touch screen (or press `Alt + F4` if a keyboard is attached).

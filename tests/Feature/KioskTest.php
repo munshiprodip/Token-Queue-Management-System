@@ -220,4 +220,21 @@ class KioskTest extends TestCase
         $this->get('/counter/queue')->assertRedirect(route('login'));
         $this->get('/admin/reports/tokens')->assertRedirect(route('login'));
     }
+
+    public function test_kiosk_renders_hidden_double_tap_exit_logo_and_valid_mv3_extension(): void
+    {
+        $response = $this->get('/kiosk/opd')->assertOk();
+        $response->assertSee('id="kiosk-org-logo"', false);
+        $response->assertSee('handleLogoTap($event)', false);
+        $response->assertSee('touch-action: manipulation', false);
+        $response->assertSee('tqms-kiosk-exit', false);
+        $response->assertDontSee('Exit Kiosk');
+
+        $manifestPath = base_path('kiosk-extension/manifest.json');
+        $this->assertFileExists($manifestPath);
+        $manifest = json_decode((string) file_get_contents($manifestPath), true);
+        $this->assertSame(3, $manifest['manifest_version']);
+        $this->assertSame([], $manifest['permissions']);
+        $this->assertSame(['http://*/kiosk/*', 'https://*/kiosk/*'], $manifest['content_scripts'][0]['matches']);
+    }
 }
