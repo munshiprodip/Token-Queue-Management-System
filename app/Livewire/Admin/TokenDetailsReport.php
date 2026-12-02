@@ -41,6 +41,8 @@ class TokenDetailsReport extends Component
 
     public string $status = '';
 
+    public string $search = '';
+
     #[Url(as: 'prior_day_unresolved')]
     public bool $only_prior_day_unresolved = false;
 
@@ -62,7 +64,7 @@ class TokenDetailsReport extends Component
 
     public function updated($property): void
     {
-        if (in_array($property, ['date_from', 'date_to', 'issued_date_from', 'issued_date_to', 'category_id', 'service_id', 'issuer_id', 'counter_id', 'status', 'only_prior_day_unresolved'], true)) {
+        if (in_array($property, ['date_from', 'date_to', 'issued_date_from', 'issued_date_to', 'category_id', 'service_id', 'issuer_id', 'counter_id', 'status', 'search', 'only_prior_day_unresolved'], true)) {
             $this->resetPage();
         }
     }
@@ -141,6 +143,7 @@ class TokenDetailsReport extends Component
             'issuer_id' => $this->issuer_id,
             'counter_id' => $this->counter_id,
             'status' => $this->status,
+            'search' => $this->search,
             'only_prior_day_unresolved' => $this->only_prior_day_unresolved,
         ];
 

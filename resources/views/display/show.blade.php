@@ -7,6 +7,7 @@
     @if(! empty($org['logo_url']))
         <link rel="icon" href="{{ $org['logo_url'] }}">
     @endif
+    <link rel="stylesheet" href="/fonts/fonts.css">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-screen bg-slate-950 text-white antialiased select-none">
@@ -21,15 +22,15 @@
             </div>
         </div>
     @else
-        <div class="min-h-screen flex flex-col p-4 sm:p-6 gap-6">
-            <header class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
+        <div class="min-h-screen flex flex-col p-4 sm:p-5 gap-4">
+            <header class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-3.5">
                 <div class="flex items-center gap-4 min-w-0">
                     <div id="display-org-logo">
                         @include('partials.org-logo', ['sizeClass' => 'w-12 h-12', 'textClass' => 'text-lg'])
                     </div>
                     <div class="min-w-0">
                         <div class="text-xs font-bold uppercase tracking-widest text-teal-400">Live Patient Queue Display</div>
-                        <h1 id="display-org-name" class="text-2xl sm:text-3xl font-extrabold text-white break-words">{{ $org['organization_name'] }}</h1>
+                        <h1 id="display-org-name" class="text-xl sm:text-2xl lg:text-3xl font-extrabold text-white break-words">{{ $org['organization_name'] }}</h1>
                         <div id="display-org-subtitle" class="text-xs text-slate-400 {{ empty($org['subtitle']) ? 'hidden' : '' }}">{{ $org['subtitle'] ?? '' }}</div>
                     </div>
                 </div>
@@ -52,58 +53,71 @@
                 </div>
             </header>
 
-            <div id="offline-banner" class="hidden rounded-2xl border-2 border-rose-500 bg-rose-950/80 px-6 py-4 text-center">
-                <div class="text-lg font-extrabold text-rose-200 uppercase tracking-wider">Connection Lost — Reconnecting...</div>
-                <div class="text-sm text-rose-300 mt-1">Live queue updates are paused until server connection is restored.</div>
+            <div id="offline-banner" class="hidden rounded-2xl border-2 border-rose-500 bg-rose-950/80 px-6 py-3 text-center">
+                <div class="text-base sm:text-lg font-extrabold text-rose-200 uppercase tracking-wider">Connection Lost — Reconnecting...</div>
+                <div class="text-xs sm:text-sm text-rose-300 mt-0.5">Showing last received queue state until server connection is restored.</div>
             </div>
 
-            <div id="display-content" class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6">
-                <section class="lg:col-span-7 rounded-3xl border border-slate-800 bg-slate-900 p-6 sm:p-10 flex flex-col justify-between">
-                    <div>
-                        <div class="text-sm font-bold uppercase tracking-widest text-teal-400">Now Serving</div>
-                        <div id="hero-empty" class="mt-10 text-3xl font-bold text-slate-500">
-                            Waiting for next call...
-                        </div>
-                        <div id="hero-active" class="hidden mt-4 space-y-4">
-                            <div id="hero-token" class="text-7xl sm:text-8xl font-black font-mono tracking-tight text-white">
-                                —
-                            </div>
-                            <div class="flex flex-wrap items-center gap-4">
-                                <span id="hero-counter" class="inline-flex items-center px-5 py-2 rounded-2xl bg-teal-600 text-white text-2xl sm:text-3xl font-extrabold font-mono">
-                                    —
-                                </span>
-                                <span id="hero-service" class="text-xl sm:text-2xl font-semibold text-slate-200">
-                                    —
-                                </span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="mt-8 pt-6 border-t border-slate-800 space-y-1 text-slate-300">
-                        <div class="text-base sm:text-lg font-semibold">Please proceed to your assigned counter when your token is called.</div>
-                        <div class="text-base sm:text-lg text-slate-400">আপনার টোকেন নম্বর ডাকা হলে নির্ধারিত কাউন্টারে যান।</div>
-                    </div>
-                </section>
-
-                <section class="lg:col-span-5 rounded-3xl border border-slate-800 bg-slate-900 p-6 flex flex-col">
-                    <div class="text-sm font-bold uppercase tracking-widest text-slate-400 mb-4">
-                        Scoped Counters ({{ $scopeQuery }})
-                    </div>
-
-                    <div id="counters-grid" class="grid grid-cols-1 gap-3 flex-1 content-start">
-                        @foreach($counters as $c)
-                            <div class="rounded-2xl border border-slate-800 bg-slate-950/70 px-5 py-4 flex items-center justify-between gap-4">
-                                <div>
-                                    <div class="text-xl font-extrabold font-mono text-teal-400">{{ $c->code }}</div>
-                                    <div class="text-xs text-slate-400">{{ $c->name }}</div>
+            {{-- Dynamic Split-Screen Container (Queue + Independent Media Player) --}}
+            <div id="display-workspace" class="flex-1 flex flex-col lg:flex-row gap-5 min-h-0">
+                <div id="queue-pane" class="flex-1 flex flex-col min-w-0">
+                    <div id="display-content" class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-5">
+                        <section id="hero-panel" class="lg:col-span-7 rounded-3xl border border-slate-800 bg-slate-900 p-6 sm:p-8 flex flex-col justify-between">
+                            <div>
+                                <div class="text-sm font-bold uppercase tracking-widest text-teal-400">Now Serving</div>
+                                <div id="hero-empty" class="mt-8 text-2xl sm:text-3xl font-bold text-slate-500">
+                                    Waiting for next call...
                                 </div>
-                                <div class="text-right">
-                                    <div class="text-3xl font-black font-mono text-slate-500">—</div>
+                                <div id="hero-active" class="hidden mt-4 space-y-4">
+                                    <div id="hero-token" class="text-6xl sm:text-7xl xl:text-8xl font-black font-mono tracking-tight text-white">
+                                        —
+                                    </div>
+                                    <div class="flex flex-wrap items-center gap-3">
+                                        <span id="hero-counter" class="inline-flex items-center px-4 py-2 rounded-2xl bg-teal-600 text-white text-2xl sm:text-3xl font-extrabold font-mono">
+                                            —
+                                        </span>
+                                        <span id="hero-service" class="text-lg sm:text-2xl font-semibold text-slate-200">
+                                            —
+                                        </span>
+                                    </div>
                                 </div>
                             </div>
-                        @endforeach
+
+                            <div class="mt-6 pt-5 border-t border-slate-800 space-y-1 text-slate-300">
+                                <div class="text-sm sm:text-base font-semibold">Please proceed to your assigned counter when your token is called.</div>
+                                <div class="text-sm sm:text-base text-slate-400">আপনার টোকেন নম্বর ডাকা হলে নির্ধারিত কাউন্টারে যান।</div>
+                            </div>
+                        </section>
+
+                        <section id="counters-panel" class="lg:col-span-5 rounded-3xl border border-slate-800 bg-slate-900 p-5 sm:p-6 flex flex-col">
+                            <div class="text-xs sm:text-sm font-bold uppercase tracking-widest text-slate-400 mb-3">
+                                Scoped Counters ({{ $scopeQuery }})
+                            </div>
+
+                            <div id="counters-grid" class="grid grid-cols-1 gap-3 flex-1 content-start">
+                                @foreach($counters as $c)
+                                    <div class="rounded-2xl border border-slate-800 bg-slate-950/70 px-4 py-3.5 flex items-center justify-between gap-4">
+                                        <div>
+                                            <div class="text-xl font-extrabold font-mono text-teal-400">{{ $c->code }}</div>
+                                            <div class="text-xs text-slate-400">{{ $c->name }}</div>
+                                        </div>
+                                        <div class="text-right">
+                                            <div class="text-3xl font-black font-mono text-slate-500">—</div>
+                                        </div>
+                                    </div>
+                                @endforeach
+                            </div>
+                        </section>
                     </div>
-                </section>
+                </div>
+
+                {{-- Persistent Advertisement Media Stage (never re-rendered by queue polling) --}}
+                <aside id="ad-pane" class="hidden rounded-3xl border border-slate-800 bg-slate-900 overflow-hidden relative flex items-center justify-center min-h-[260px]">
+                    <img id="ad-image" alt="Hospital Information"
+                         class="hidden w-full h-full object-contain transition-opacity duration-300 opacity-100" />
+                    <video id="ad-video" playsinline muted preload="auto"
+                           class="hidden w-full h-full object-contain transition-opacity duration-300 opacity-100"></video>
+                </aside>
             </div>
         </div>
 
@@ -117,6 +131,8 @@
                 const lastRefreshEl = document.getElementById('last-refresh');
                 const offlineBannerEl = document.getElementById('offline-banner');
                 const contentEl = document.getElementById('display-content');
+                const heroPanelEl = document.getElementById('hero-panel');
+                const countersPanelEl = document.getElementById('counters-panel');
                 const heroEmptyEl = document.getElementById('hero-empty');
                 const heroActiveEl = document.getElementById('hero-active');
                 const heroTokenEl = document.getElementById('hero-token');
@@ -125,6 +141,12 @@
                 const countersGridEl = document.getElementById('counters-grid');
                 const soundBtn = document.getElementById('sound-toggle-btn');
 
+                const workspaceEl = document.getElementById('display-workspace');
+                const queuePaneEl = document.getElementById('queue-pane');
+                const adPaneEl = document.getElementById('ad-pane');
+                const adImageEl = document.getElementById('ad-image');
+                const adVideoEl = document.getElementById('ad-video');
+
                 let soundEnabled = false;
                 let audioCtx = null;
                 let initialized = false;
@@ -132,6 +154,16 @@
                 let isAnnouncing = false;
                 let voiceSettings = @json($voiceSettings);
                 let availableVoices = [];
+
+                // Independent Advertisement Media Controller State
+                let currentAdSignature = '';
+                let adConfig = @json($adConfig);
+                let adPlaylist = [];
+                let adIndex = -1;
+                let currentPlayingId = null;
+                let imageTimerId = null;
+                let failedMediaIds = new Set();
+                let preloadImg = null;
 
                 function refreshVoices() {
                     if (!('speechSynthesis' in window)) return;
@@ -194,6 +226,18 @@
 
                 let seenIds = loadSeenIds();
 
+                function syncVideoAudio() {
+                    const settings = adConfig.settings || {};
+                    const shouldUnmute = soundEnabled
+                        && Boolean(settings.video_audio_enabled)
+                        && !isAnnouncing
+                        && announcementQueue.length === 0;
+                    adVideoEl.muted = !shouldUnmute;
+                    if (shouldUnmute) {
+                        adVideoEl.volume = 1.0;
+                    }
+                }
+
                 soundBtn.addEventListener('click', function () {
                     soundEnabled = !soundEnabled;
                     if (soundEnabled) {
@@ -212,6 +256,7 @@
                         soundBtn.className = 'rounded-xl px-4 py-2.5 text-sm font-bold bg-amber-500 text-slate-950 hover:bg-amber-400 cursor-pointer';
                         announcementQueue = [];
                     }
+                    syncVideoAudio();
                 });
 
                 function playChime() {
@@ -272,37 +317,231 @@
                 async function processQueue() {
                     if (isAnnouncing || announcementQueue.length === 0) return;
                     isAnnouncing = true;
-                    while (announcementQueue.length > 0) {
-                        const ev = announcementQueue.shift();
-                        if (!soundEnabled || !voiceSettings.enabled) continue;
-                        await playChime();
-                        const phrase = ev.announcement_text || '';
-                        const repeats = Math.max(1, Math.min(2, Number(voiceSettings.repeat_count) || 1));
-                        for (let i = 0; i < repeats; i++) {
-                            if (!soundEnabled || !voiceSettings.enabled) break;
-                            await speakText(phrase);
-                            if (i + 1 < repeats) {
-                                await new Promise(r => setTimeout(r, 350));
+                    syncVideoAudio();
+
+                    try {
+                        while (announcementQueue.length > 0) {
+                            const ev = announcementQueue.shift();
+                            if (!soundEnabled || !voiceSettings.enabled) continue;
+                            await playChime();
+                            const phrase = ev.announcement_text || '';
+                            const repeats = Math.max(1, Math.min(2, Number(voiceSettings.repeat_count) || 1));
+                            for (let i = 0; i < repeats; i++) {
+                                if (!soundEnabled || !voiceSettings.enabled) break;
+                                await speakText(phrase);
+                                if (i + 1 < repeats) {
+                                    await new Promise(r => setTimeout(r, 350));
+                                }
                             }
                         }
+                    } finally {
+                        isAnnouncing = false;
+                        syncVideoAudio();
                     }
-                    isAnnouncing = false;
                 }
+
+                // --- Independent Advertisement Media Player ---
+                function clearImageTimer() {
+                    if (imageTimerId !== null) {
+                        clearTimeout(imageTimerId);
+                        imageTimerId = null;
+                    }
+                }
+
+                function stopMediaPlayback() {
+                    clearImageTimer();
+                    currentPlayingId = null;
+                    adImageEl.classList.add('hidden');
+                    adImageEl.removeAttribute('src');
+                    adVideoEl.pause();
+                    adVideoEl.classList.add('hidden');
+                    adVideoEl.removeAttribute('src');
+                    adVideoEl.load();
+                }
+
+                function applyDisplayLayout(hasPlayableAds) {
+                    const settings = adConfig.settings || {};
+                    const position = settings.position || 'right';
+                    const area = Math.max(25, Math.min(65, Number(settings.area_percent) || 50));
+                    const fitClass = settings.media_fit === 'cover' ? 'object-cover' : 'object-contain';
+                    const transitionClass = settings.transition === 'none' ? '' : 'transition-opacity duration-300';
+
+                    adImageEl.className = `hidden w-full h-full ${fitClass} ${transitionClass}`;
+                    adVideoEl.className = `hidden w-full h-full ${fitClass} ${transitionClass}`;
+
+                    if (!hasPlayableAds) {
+                        adPaneEl.classList.add('hidden');
+                        adPaneEl.style.width = '';
+                        adPaneEl.style.height = '';
+                        queuePaneEl.style.width = '';
+                        queuePaneEl.style.height = '';
+                        workspaceEl.className = 'flex-1 flex flex-col gap-5 min-h-0';
+                        heroPanelEl.className = 'lg:col-span-7 rounded-3xl border border-slate-800 bg-slate-900 p-6 sm:p-8 flex flex-col justify-between';
+                        countersPanelEl.className = 'lg:col-span-5 rounded-3xl border border-slate-800 bg-slate-900 p-5 sm:p-6 flex flex-col';
+                        return;
+                    }
+
+                    adPaneEl.classList.remove('hidden');
+
+                    if (position === 'bottom') {
+                        workspaceEl.className = 'flex-1 flex flex-col gap-5 min-h-0';
+                        queuePaneEl.style.width = '100%';
+                        queuePaneEl.style.height = `${100 - area}%`;
+                        adPaneEl.style.width = '100%';
+                        adPaneEl.style.height = `${area}%`;
+                        heroPanelEl.className = 'lg:col-span-7 rounded-3xl border border-slate-800 bg-slate-900 p-5 sm:p-6 flex flex-col justify-between';
+                        countersPanelEl.className = 'lg:col-span-5 rounded-3xl border border-slate-800 bg-slate-900 p-5 flex flex-col';
+                    } else {
+                        workspaceEl.className = position === 'left'
+                            ? 'flex-1 flex flex-col lg:flex-row-reverse gap-5 min-h-0'
+                            : 'flex-1 flex flex-col lg:flex-row gap-5 min-h-0';
+                        queuePaneEl.style.height = '';
+                        adPaneEl.style.height = '';
+                        queuePaneEl.style.width = `${100 - area}%`;
+                        adPaneEl.style.width = `${area}%`;
+                        heroPanelEl.className = 'lg:col-span-12 rounded-3xl border border-slate-800 bg-slate-900 p-5 sm:p-7 flex flex-col justify-between';
+                        countersPanelEl.className = 'lg:col-span-12 rounded-3xl border border-slate-800 bg-slate-900 p-5 flex flex-col';
+                    }
+                }
+
+                function preloadNextItem(currentIdx) {
+                    if (adPlaylist.length <= 1) return;
+                    const nextItem = adPlaylist[(currentIdx + 1) % adPlaylist.length];
+                    if (nextItem && nextItem.media_type === 'image' && !failedMediaIds.has(nextItem.id)) {
+                        preloadImg = new Image();
+                        preloadImg.src = nextItem.url;
+                    }
+                }
+
+                function playableItems() {
+                    return adPlaylist.filter(item => !failedMediaIds.has(item.id));
+                }
+
+                function playNextMedia() {
+                    clearImageTimer();
+                    const playable = playableItems();
+                    if (!adConfig.settings?.enabled || playable.length === 0) {
+                        stopMediaPlayback();
+                        applyDisplayLayout(false);
+                        return;
+                    }
+
+                    applyDisplayLayout(true);
+
+                    for (let step = 1; step <= adPlaylist.length; step++) {
+                        const nextIdx = (adIndex + step) % adPlaylist.length;
+                        const item = adPlaylist[nextIdx];
+                        if (!failedMediaIds.has(item.id)) {
+                            adIndex = nextIdx;
+                            startMediaItem(item, nextIdx);
+                            return;
+                        }
+                    }
+
+                    stopMediaPlayback();
+                    applyDisplayLayout(false);
+                }
+
+                function startMediaItem(item, idx) {
+                    clearImageTimer();
+                    currentPlayingId = item.id;
+                    preloadNextItem(idx);
+
+                    if (item.media_type === 'image') {
+                        adVideoEl.pause();
+                        adVideoEl.classList.add('hidden');
+                        adImageEl.classList.remove('hidden');
+                        adImageEl.src = item.url;
+                        const durationMs = Math.max(3000, (Number(item.duration_seconds) || Number(adConfig.settings?.default_duration) || 10) * 1000);
+                        imageTimerId = setTimeout(() => {
+                            if (currentPlayingId === item.id) {
+                                playNextMedia();
+                            }
+                        }, durationMs);
+                    } else {
+                        adImageEl.classList.add('hidden');
+                        adVideoEl.classList.remove('hidden');
+                        adVideoEl.src = item.url;
+                        syncVideoAudio();
+                        const playPromise = adVideoEl.play();
+                        if (playPromise && typeof playPromise.catch === 'function') {
+                            playPromise.catch(() => {
+                                // Fallback to muted autoplay if browser blocks unmuted autoplay
+                                adVideoEl.muted = true;
+                                adVideoEl.play().catch(() => {
+                                    failedMediaIds.add(item.id);
+                                    playNextMedia();
+                                });
+                            });
+                        }
+                    }
+                }
+
+                adImageEl.addEventListener('error', function () {
+                    if (currentPlayingId !== null) {
+                        failedMediaIds.add(currentPlayingId);
+                        playNextMedia();
+                    }
+                });
+
+                adVideoEl.addEventListener('ended', function () {
+                    playNextMedia();
+                });
+
+                adVideoEl.addEventListener('error', function () {
+                    if (currentPlayingId !== null) {
+                        failedMediaIds.add(currentPlayingId);
+                        playNextMedia();
+                    }
+                });
+
+                function syncAdvertisementConfig(newConfig) {
+                    if (!newConfig) return;
+                    if (newConfig.signature === currentAdSignature) {
+                        return;
+                    }
+
+                    currentAdSignature = newConfig.signature;
+                    adConfig = newConfig;
+                    adPlaylist = Array.isArray(newConfig.playlist) ? newConfig.playlist : [];
+                    failedMediaIds.clear();
+
+                    const enabled = Boolean(adConfig.settings?.enabled) && adPlaylist.length > 0;
+                    if (!enabled) {
+                        stopMediaPlayback();
+                        applyDisplayLayout(false);
+                        return;
+                    }
+
+                    applyDisplayLayout(true);
+                    syncVideoAudio();
+
+                    const existingIndex = currentPlayingId !== null
+                        ? adPlaylist.findIndex(item => item.id === currentPlayingId)
+                        : -1;
+
+                    if (existingIndex !== -1) {
+                        adIndex = existingIndex;
+                    } else {
+                        adIndex = -1;
+                        playNextMedia();
+                    }
+                }
+
+                // Initialize media player immediately from server-rendered config
+                syncAdvertisementConfig(adConfig);
 
                 function setOnlineState(isOnline) {
                     if (isOnline) {
                         badgeEl.textContent = 'Live';
                         badgeEl.className = 'px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
                         offlineBannerEl.classList.add('hidden');
-                        contentEl.classList.remove('opacity-30');
+                        contentEl.classList.remove('opacity-60');
                     } else {
                         badgeEl.textContent = 'Offline';
                         badgeEl.className = 'px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider bg-rose-500/20 text-rose-300 border border-rose-500/40';
                         offlineBannerEl.classList.remove('hidden');
-                        contentEl.classList.add('opacity-30');
-                        heroActiveEl.classList.add('hidden');
-                        heroEmptyEl.classList.remove('hidden');
-                        heroEmptyEl.textContent = 'Waiting for connection...';
+                        contentEl.classList.add('opacity-60');
                     }
                 }
 
@@ -353,6 +592,9 @@
                     if (data.voice_settings) {
                         voiceSettings = data.voice_settings;
                     }
+                    if (data.ad_config) {
+                        syncAdvertisementConfig(data.ad_config);
+                    }
                     lastRefreshEl.textContent = data.server_time_local || '—';
 
                     if (data.latest_call) {
@@ -370,7 +612,7 @@
                     countersGridEl.innerHTML = '';
                     (data.counters || []).forEach((c) => {
                         const row = document.createElement('div');
-                        row.className = 'rounded-2xl border border-slate-800 bg-slate-950/70 px-5 py-4 flex items-center justify-between gap-4';
+                        row.className = 'rounded-2xl border border-slate-800 bg-slate-950/70 px-4 py-3.5 flex items-center justify-between gap-4';
 
                         const left = document.createElement('div');
                         const codeEl = document.createElement('div');

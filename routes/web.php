@@ -9,6 +9,7 @@ use App\Livewire\Admin\CounterManager;
 use App\Livewire\Admin\CounterPerformanceReport;
 use App\Livewire\Admin\DailySummaryReport;
 use App\Livewire\Admin\Dashboard;
+use App\Livewire\Admin\DisplaySettingsManager;
 use App\Livewire\Admin\IssuerManager;
 use App\Livewire\Admin\OrganizationSettingsManager;
 use App\Livewire\Admin\ServiceManager;
@@ -64,6 +65,7 @@ Route::middleware(['auth', 'active.user'])->group(function () {
         Route::get('/settings/organization', OrganizationSettingsManager::class)->name('settings.organization');
         Route::get('/settings/token-print', TokenPrintSettingsManager::class)->name('settings.token-print');
         Route::get('/settings/voice', VoiceSettingsManager::class)->name('settings.voice');
+        Route::get('/settings/display', DisplaySettingsManager::class)->name('settings.display');
     });
 
     Route::prefix('counter')->name('counter.')->middleware('role:COUNTER_OPERATOR')->group(function () {

@@ -16,6 +16,10 @@ class CategoryManager extends Component
 
     public string $search = '';
 
+    public string $statusFilter = '';
+
+    public bool $showFormDrawer = false;
+
     public ?int $editingId = null;
 
     public string $name = '';
@@ -34,6 +38,19 @@ class CategoryManager extends Component
         $this->resetPage();
     }
 
+    public function updatingStatusFilter(): void
+    {
+        $this->resetPage();
+    }
+
+    public function create(): void
+    {
+        abort_unless(auth()->user()?->isAdmin(), 403);
+
+        $this->cancelEdit();
+        $this->showFormDrawer = true;
+    }
+
     public function edit(int $id): void
     {
         abort_unless(auth()->user()?->isAdmin(), 403);
@@ -43,12 +60,13 @@ class CategoryManager extends Component
         $this->name = $category->name;
         $this->display_order = $category->display_order;
         $this->is_active = $category->is_active;
+        $this->showFormDrawer = true;
         $this->resetValidation();
     }
 
     public function cancelEdit(): void
     {
-        $this->reset(['editingId', 'name', 'display_order', 'is_active']);
+        $this->reset(['editingId', 'name', 'display_order', 'is_active', 'showFormDrawer']);
         $this->is_active = true;
         $this->resetValidation();
     }
@@ -73,6 +91,8 @@ class CategoryManager extends Component
     {
         $categories = ServiceCategory::query()
             ->when($this->search !== '', fn ($q) => $q->where('name', 'like', '%'.trim($this->search).'%'))
+            ->when($this->statusFilter === 'active', fn ($q) => $q->where('is_active', true))
+            ->when($this->statusFilter === 'inactive', fn ($q) => $q->where('is_active', false))
             ->withCount('services')
             ->orderBy('display_order')
             ->orderBy('name')

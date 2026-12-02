@@ -5,7 +5,43 @@
 @source '../**/*.blade.php';
 @source '../**/*.js';
 
+:root {
+    --admin-sidebar-bg: #101929;
+    --admin-primary: #00796B;
+    --admin-primary-dark: #00534C;
+    --admin-page-bg: #EFF3F8;
+    --admin-card-bg: #FFFFFF;
+    --admin-text-primary: #0F172A;
+    --admin-text-secondary: #64748B;
+    --admin-border: #DCE5EC;
+    --admin-success: #16A34A;
+    --admin-warning: #D97706;
+    --admin-error: #DC2626;
+}
+
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-sans: 'Inter', 'Hind Siliguri', 'Noto Sans Bengali', ui-sans-serif, system-ui, sans-serif,
+        'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+}
+
+[x-cloak] {
+    display: none !important;
+}
+
+.admin-scrollbar::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+
+.admin-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.admin-scrollbar::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.35);
+    border-radius: 9999px;
+}
+
+.admin-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: rgba(148, 163, 184, 0.55);
 }

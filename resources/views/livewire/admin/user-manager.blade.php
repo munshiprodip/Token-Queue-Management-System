@@ -1,150 +1,187 @@
 <div class="space-y-6">
-    <div>
-        <h1 class="text-xl font-bold text-slate-900">Users</h1>
-        <p class="text-sm text-slate-500">Manage staff accounts, roles, password resets, and service counter assignments.</p>
-    </div>
+    <x-ui.page-header section="Master Setup" title="Users" description="Manage staff accounts, roles, password resets, and service counter assignments.">
+        <x-slot:actions>
+            <x-ui.button wire:click="create">
+                <x-ui.nav-icon name="plus" class="w-4 h-4" />
+                <span>Add User</span>
+            </x-ui.button>
+        </x-slot:actions>
+    </x-ui.page-header>
 
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
-            <h2 class="text-base font-semibold text-slate-900 mb-4">
-                {{ $editingId ? 'Edit User' : 'Add User' }}
-            </h2>
-
-            <form wire:submit="save" class="space-y-4">
-                <div>
-                    <label class="block text-sm font-medium text-slate-700 mb-1">Full Name</label>
-                    <input type="text" wire:model="name" required
-                           class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none">
-                    @error('name') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
+    <x-ui.card :padding="false">
+        <div class="px-5 py-4 border-b border-[#DCE5EC] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-3 flex-1">
+                <div class="relative w-full sm:w-64">
+                    <span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-[#64748B]">
+                        <x-ui.nav-icon name="search" class="w-4 h-4" />
+                    </span>
+                    <input type="text" wire:model.live.debounce.250ms="search" placeholder="Search name or username..."
+                           aria-label="Search name or username"
+                           class="w-full rounded-xl border border-[#DCE5EC] bg-white pl-9 pr-3 py-2 text-sm text-[#0F172A] placeholder:text-[#64748B] focus:border-[#00796B] focus:outline-none">
                 </div>
 
-                <div>
-                    <label class="block text-sm font-medium text-slate-700 mb-1">Username</label>
-                    <input type="text" wire:model="username" required
-                           class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm lowercase focus:border-teal-600 focus:outline-none">
-                    @error('username') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
-                </div>
+                <select wire:model.live="roleFilter" aria-label="Filter by role"
+                        class="rounded-xl border border-[#DCE5EC] bg-white px-3 py-2 text-sm text-[#0F172A] focus:border-[#00796B] focus:outline-none">
+                    <option value="">All Roles</option>
+                    @foreach($roles as $r)
+                        <option value="{{ $r->value }}">{{ $r->label() }}</option>
+                    @endforeach
+                </select>
 
-                <div>
-                    <label class="block text-sm font-medium text-slate-700 mb-1">
-                        {{ $editingId ? 'Reset Password (optional)' : 'Password' }}
-                    </label>
-                    <input type="password" wire:model="password" @if(! $editingId) required @endif
-                           class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none">
-                    @error('password') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
-                </div>
+                <select wire:model.live="statusFilter" aria-label="Filter by status"
+                        class="rounded-xl border border-[#DCE5EC] bg-white px-3 py-2 text-sm text-[#0F172A] focus:border-[#00796B] focus:outline-none">
+                    <option value="">All Statuses</option>
+                    <option value="active">Active Only</option>
+                    <option value="inactive">Inactive Only</option>
+                </select>
+            </div>
 
+            <div class="flex items-center gap-3 text-xs text-[#64748B]">
+                <span wire:loading class="inline-flex items-center gap-1.5 text-[#00796B] font-medium">
+                    <span class="w-2 h-2 rounded-full bg-[#00796B] animate-pulse"></span>
+                    Updating...
+                </span>
+                <span class="font-medium">{{ $users->total() }} {{ Str::plural('record', $users->total()) }}</span>
+            </div>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-[#DCE5EC] text-sm">
+                <thead class="bg-[#EFF3F8]/70 text-[#64748B]">
+                    <tr>
+                        <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider">Full Name</th>
+                        <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider">Username</th>
+                        <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider">Role</th>
+                        <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider">Assigned Service Counter</th>
+                        <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider">Active Status</th>
+                        <th class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wider">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-[#DCE5EC] bg-white">
+                    @forelse($users as $u)
+                        <tr class="hover:bg-slate-50/80 transition">
+                            <td class="px-5 py-3.5 font-semibold text-[#0F172A]">{{ $u->name }}</td>
+                            <td class="px-5 py-3.5 font-mono text-xs text-[#64748B]">{{ $u->username }}</td>
+                            <td class="px-5 py-3.5">
+                                @if($u->role === \App\Enums\UserRole::ADMIN)
+                                    <x-ui.badge variant="teal">{{ $u->roleLabel() }}</x-ui.badge>
+                                @elseif($u->role === \App\Enums\UserRole::COUNTER_OPERATOR)
+                                    <x-ui.badge variant="info">{{ $u->roleLabel() }}</x-ui.badge>
+                                @else
+                                    <x-ui.badge variant="warning">{{ $u->roleLabel() }}</x-ui.badge>
+                                @endif
+                            </td>
+                            <td class="px-5 py-3.5 text-xs text-[#64748B]">
+                                @if($u->role === \App\Enums\UserRole::COUNTER_OPERATOR)
+                                    {{ $u->counter ? $u->counter->code.' — '.$u->counter->name : '—' }}
+                                @elseif($u->role === \App\Enums\UserRole::ADMIN)
+                                    <span class="text-[#64748B]">Not required</span>
+                                @else
+                                    —
+                                @endif
+                            </td>
+                            <td class="px-5 py-3.5">
+                                <x-ui.badge :variant="$u->is_active ? 'success' : 'neutral'">
+                                    {{ $u->is_active ? 'Active' : 'Inactive' }}
+                                </x-ui.badge>
+                            </td>
+                            <td class="px-5 py-3.5 text-right">
+                                <button type="button" wire:click="edit({{ $u->id }})"
+                                        aria-label="Edit {{ $u->name }}"
+                                        title="Edit user"
+                                        class="inline-flex items-center gap-1.5 rounded-lg border border-[#DCE5EC] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#0F172A] hover:border-[#00796B] hover:text-[#00796B] transition cursor-pointer">
+                                    <x-ui.nav-icon name="edit" class="w-3.5 h-3.5" />
+                                    <span>Edit</span>
+                                </button>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="6">
+                                <x-ui.empty-state title="No users found" description="Create a staff account or adjust your role/status filters." icon="users" />
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+
+        @if($users->hasPages())
+            <div class="px-5 py-3.5 border-t border-[#DCE5EC]">
+                {{ $users->links() }}
+            </div>
+        @endif
+    </x-ui.card>
+
+    <x-ui.drawer :show="$showFormDrawer" :title="$editingId ? 'Edit User' : 'Add User'"
+                 subtitle="Configure user credentials, role, and counter assignment.">
+        <form wire:submit="save" class="space-y-5">
+            <div>
+                <label class="block text-sm font-semibold text-[#0F172A] mb-1.5">Full Name</label>
+                <input type="text" wire:model="name" required
+                       class="w-full rounded-xl border border-[#DCE5EC] px-3.5 py-2.5 text-sm text-[#0F172A] focus:border-[#00796B] focus:outline-none">
+                @error('name') <p class="mt-1.5 text-xs font-medium text-[#DC2626]">{{ $message }}</p> @enderror
+            </div>
+
+            <div>
+                <label class="block text-sm font-semibold text-[#0F172A] mb-1.5">Username</label>
+                <input type="text" wire:model="username" required
+                       class="w-full rounded-xl border border-[#DCE5EC] px-3.5 py-2.5 text-sm font-mono lowercase text-[#0F172A] focus:border-[#00796B] focus:outline-none">
+                @error('username') <p class="mt-1.5 text-xs font-medium text-[#DC2626]">{{ $message }}</p> @enderror
+            </div>
+
+            <div>
+                <label class="block text-sm font-semibold text-[#0F172A] mb-1.5">
+                    {{ $editingId ? 'Reset Password (optional)' : 'Password' }}
+                </label>
+                <input type="password" wire:model="password" @if(! $editingId) required @endif
+                       placeholder="{{ $editingId ? 'Leave blank to keep current password' : 'Minimum 8 characters' }}"
+                       class="w-full rounded-xl border border-[#DCE5EC] px-3.5 py-2.5 text-sm text-[#0F172A] focus:border-[#00796B] focus:outline-none">
+                @error('password') <p class="mt-1.5 text-xs font-medium text-[#DC2626]">{{ $message }}</p> @enderror
+            </div>
+
+            <div>
+                <label class="block text-sm font-semibold text-[#0F172A] mb-1.5">Role</label>
+                <select wire:model.live="role" required
+                        class="w-full rounded-xl border border-[#DCE5EC] bg-white px-3.5 py-2.5 text-sm text-[#0F172A] focus:border-[#00796B] focus:outline-none">
+                    @if($role === '')
+                        <option value="">Select role...</option>
+                    @endif
+                    @foreach($roles as $r)
+                        <option value="{{ $r->value }}">{{ $r->label() }}</option>
+                    @endforeach
+                </select>
+                @error('role') <p class="mt-1.5 text-xs font-medium text-[#DC2626]">{{ $message }}</p> @enderror
+            </div>
+
+            @if($role === \App\Enums\UserRole::COUNTER_OPERATOR->value)
                 <div>
-                    <label class="block text-sm font-medium text-slate-700 mb-1">Role</label>
-                    <select wire:model.live="role" required
-                            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none">
-                        @if($role === '')
-                            <option value="">Select role...</option>
-                        @endif
-                        @foreach($roles as $r)
-                            <option value="{{ $r->value }}">{{ $r->label() }}</option>
+                    <label class="block text-sm font-semibold text-[#0F172A] mb-1.5">Assigned Service Counter</label>
+                    <select wire:model="counter_id" required
+                            class="w-full rounded-xl border border-[#DCE5EC] bg-white px-3.5 py-2.5 text-sm text-[#0F172A] focus:border-[#00796B] focus:outline-none">
+                        <option value="">Select service counter...</option>
+                        @foreach($counters as $counter)
+                            <option value="{{ $counter->id }}">
+                                {{ $counter->code }} — {{ $counter->name }}
+                            </option>
                         @endforeach
                     </select>
-                    @error('role') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
-                </div>
-
-                @if($role === \App\Enums\UserRole::COUNTER_OPERATOR->value)
-                    <div>
-                        <label class="block text-sm font-medium text-slate-700 mb-1">Assigned Service Counter</label>
-                        <select wire:model="counter_id" required
-                                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none">
-                            <option value="">Select service counter...</option>
-                            @foreach($counters as $counter)
-                                <option value="{{ $counter->id }}">
-                                    {{ $counter->code }} — {{ $counter->name }}
-                                </option>
-                            @endforeach
-                        </select>
-                        @error('counter_id') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
-                    </div>
-                @endif
-
-                <label class="inline-flex items-center gap-2 text-sm text-slate-700">
-                    <input type="checkbox" wire:model="is_active" class="rounded border-slate-300 text-teal-700">
-                    <span>Active</span>
-                </label>
-                @error('is_active') <p class="text-xs text-rose-600">{{ $message }}</p> @enderror
-
-                <div class="flex items-center gap-2 pt-2">
-                    <button type="submit"
-                            class="rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800 cursor-pointer">
-                        {{ $editingId ? 'Update' : 'Create' }}
-                    </button>
-                    @if($editingId)
-                        <button type="button" wire:click="cancelEdit"
-                                class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer">
-                            Cancel
-                        </button>
-                    @endif
-                </div>
-            </form>
-        </div>
-
-        <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 shadow-sm">
-            <div class="p-4 border-b border-slate-200">
-                <input type="text" wire:model.live.debounce.250ms="search" placeholder="Search name or username..."
-                       class="w-full max-w-xs rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none">
-            </div>
-
-            <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-slate-200 text-sm">
-                    <thead class="bg-slate-50 text-slate-600">
-                        <tr>
-                            <th class="px-4 py-3 text-left font-semibold">User</th>
-                            <th class="px-4 py-3 text-left font-semibold">Role</th>
-                            <th class="px-4 py-3 text-left font-semibold">Assignment</th>
-                            <th class="px-4 py-3 text-left font-semibold">Status</th>
-                            <th class="px-4 py-3 text-right font-semibold">Action</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-100">
-                        @forelse($users as $u)
-                            <tr class="hover:bg-slate-50">
-                                <td class="px-4 py-3">
-                                    <div class="font-medium text-slate-900">{{ $u->name }}</div>
-                                    <div class="text-xs font-mono text-slate-500">{{ $u->username }}</div>
-                                </td>
-                                <td class="px-4 py-3 text-slate-700">{{ $u->roleLabel() }}</td>
-                                <td class="px-4 py-3 text-slate-600 text-xs">
-                                    @if($u->role === \App\Enums\UserRole::COUNTER_OPERATOR)
-                                        {{ $u->counter ? $u->counter->code.' — '.$u->counter->name : '—' }}
-                                    @elseif($u->role === \App\Enums\UserRole::ADMIN)
-                                        Global Admin
-                                    @else
-                                        —
-                                    @endif
-                                </td>
-                                <td class="px-4 py-3">
-                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium {{ $u->is_active ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700' }}">
-                                        {{ $u->is_active ? 'Active' : 'Inactive' }}
-                                    </span>
-                                </td>
-                                <td class="px-4 py-3 text-right">
-                                    <button type="button" wire:click="edit({{ $u->id }})"
-                                            class="text-teal-700 hover:text-teal-900 font-medium cursor-pointer">
-                                        Edit
-                                    </button>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="5" class="px-4 py-8 text-center text-slate-500">No users found.</td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-
-            @if($users->hasPages())
-                <div class="p-4 border-t border-slate-200">
-                    {{ $users->links() }}
+                    @error('counter_id') <p class="mt-1.5 text-xs font-medium text-[#DC2626]">{{ $message }}</p> @enderror
                 </div>
             @endif
-        </div>
-    </div>
+
+            <div class="rounded-xl border border-[#DCE5EC] bg-[#EFF3F8]/50 p-3.5">
+                <x-ui.switch wire:model="is_active" label="Active Account" description="Inactive users cannot sign in or operate counters." />
+                @error('is_active') <p class="mt-1.5 text-xs font-medium text-[#DC2626]">{{ $message }}</p> @enderror
+            </div>
+
+            <div class="flex items-center justify-end gap-2.5 pt-4 border-t border-[#DCE5EC]">
+                <x-ui.button variant="secondary" wire:click="cancelEdit">Cancel</x-ui.button>
+                <x-ui.button type="submit" wire:loading.attr="disabled">
+                    <span wire:loading.remove wire:target="save">{{ $editingId ? 'Update User' : 'Create User' }}</span>
+                    <span wire:loading wire:target="save">Saving...</span>
+                </x-ui.button>
+            </div>
+        </form>
+    </x-ui.drawer>
 </div>

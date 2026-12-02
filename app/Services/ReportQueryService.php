@@ -122,6 +122,10 @@ class ReportQueryService
         if (! empty($filters['status'])) {
             $query->where('status', $filters['status']);
         }
+        if (! empty($filters['search'])) {
+            $term = '%'.trim((string) $filters['search']).'%';
+            $query->where('token_no', 'like', $term);
+        }
 
         return $query->orderByDesc('token_date')->orderByDesc('id');
     }

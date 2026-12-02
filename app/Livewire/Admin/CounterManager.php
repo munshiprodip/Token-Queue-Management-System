@@ -19,6 +19,10 @@ class CounterManager extends Component
 
     public string $search = '';
 
+    public string $statusFilter = '';
+
+    public bool $showFormDrawer = false;
+
     public ?int $editingId = null;
 
     public string $code = '';
@@ -49,6 +53,19 @@ class CounterManager extends Component
         $this->resetPage();
     }
 
+    public function updatingStatusFilter(): void
+    {
+        $this->resetPage();
+    }
+
+    public function create(): void
+    {
+        abort_unless(auth()->user()?->isAdmin(), 403);
+
+        $this->cancelEdit();
+        $this->showFormDrawer = true;
+    }
+
     public function edit(int $id): void
     {
         abort_unless(auth()->user()?->isAdmin(), 403);
@@ -60,12 +77,13 @@ class CounterManager extends Component
         $this->location = $counter->location ?? '';
         $this->is_active = $counter->is_active;
         $this->service_ids = $counter->services->pluck('id')->map(fn ($v) => (string) $v)->all();
+        $this->showFormDrawer = true;
         $this->resetValidation();
     }
 
     public function cancelEdit(): void
     {
-        $this->reset(['editingId', 'code', 'name', 'location', 'is_active', 'service_ids']);
+        $this->reset(['editingId', 'code', 'name', 'location', 'is_active', 'service_ids', 'showFormDrawer']);
         $this->is_active = true;
         $this->resetValidation();
     }
@@ -144,6 +162,8 @@ class CounterManager extends Component
                     ->orWhere('name', 'like', $term)
                     ->orWhere('location', 'like', $term));
             })
+            ->when($this->statusFilter === 'active', fn ($q) => $q->where('is_active', true))
+            ->when($this->statusFilter === 'inactive', fn ($q) => $q->where('is_active', false))
             ->orderBy('code')
             ->paginate(10);
 

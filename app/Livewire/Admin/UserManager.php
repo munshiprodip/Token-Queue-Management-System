@@ -20,6 +20,12 @@ class UserManager extends Component
 
     public string $search = '';
 
+    public string $roleFilter = '';
+
+    public string $statusFilter = '';
+
+    public bool $showFormDrawer = false;
+
     public ?int $editingId = null;
 
     public string $name = '';
@@ -44,6 +50,24 @@ class UserManager extends Component
         $this->resetPage();
     }
 
+    public function updatingRoleFilter(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatingStatusFilter(): void
+    {
+        $this->resetPage();
+    }
+
+    public function create(): void
+    {
+        abort_unless(auth()->user()?->isAdmin(), 403);
+
+        $this->cancelEdit();
+        $this->showFormDrawer = true;
+    }
+
     public function updatedRole(string $value): void
     {
         if ($value !== UserRole::COUNTER_OPERATOR->value) {
@@ -63,12 +87,13 @@ class UserManager extends Component
         $this->role = $user->role?->value ?? '';
         $this->counter_id = $user->role === UserRole::COUNTER_OPERATOR ? $user->counter_id : null;
         $this->is_active = $user->is_active;
+        $this->showFormDrawer = true;
         $this->resetValidation();
     }
 
     public function cancelEdit(): void
     {
-        $this->reset(['editingId', 'name', 'username', 'password', 'counter_id', 'is_active']);
+        $this->reset(['editingId', 'name', 'username', 'password', 'counter_id', 'is_active', 'showFormDrawer']);
         $this->role = UserRole::COUNTER_OPERATOR->value;
         $this->is_active = true;
         $this->resetValidation();
@@ -127,6 +152,9 @@ class UserManager extends Component
                 $term = '%'.trim($this->search).'%';
                 $q->where(fn ($sub) => $sub->where('name', 'like', $term)->orWhere('username', 'like', $term));
             })
+            ->when($this->roleFilter !== '', fn ($q) => $q->where('role', $this->roleFilter))
+            ->when($this->statusFilter === 'active', fn ($q) => $q->where('is_active', true))
+            ->when($this->statusFilter === 'inactive', fn ($q) => $q->where('is_active', false))
             ->orderBy('role')
             ->orderBy('name')
             ->paginate(10);

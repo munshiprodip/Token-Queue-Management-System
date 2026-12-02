@@ -21,7 +21,13 @@ class ServiceManager extends Component
 
     public string $search = '';
 
+    public string $categoryFilter = '';
+
+    public string $statusFilter = '';
+
     public string $iconSearch = '';
+
+    public bool $showFormDrawer = false;
 
     public ?int $editingId = null;
 
@@ -49,6 +55,24 @@ class ServiceManager extends Component
         $this->resetPage();
     }
 
+    public function updatingCategoryFilter(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatingStatusFilter(): void
+    {
+        $this->resetPage();
+    }
+
+    public function create(): void
+    {
+        abort_unless(auth()->user()?->isAdmin(), 403);
+
+        $this->cancelEdit();
+        $this->showFormDrawer = true;
+    }
+
     public function selectIcon(string $iconKey): void
     {
         abort_unless(auth()->user()?->isAdmin(), 403);
@@ -72,12 +96,13 @@ class ServiceManager extends Component
         $this->is_active = $service->is_active;
         $this->prefixLocked = Token::where('service_id', $service->id)->exists()
             || TokenSequence::where('service_id', $service->id)->exists();
+        $this->showFormDrawer = true;
         $this->resetValidation();
     }
 
     public function cancelEdit(): void
     {
-        $this->reset(['editingId', 'category_id', 'name', 'token_prefix', 'icon', 'iconSearch', 'display_order', 'is_active', 'prefixLocked']);
+        $this->reset(['editingId', 'category_id', 'name', 'token_prefix', 'icon', 'iconSearch', 'display_order', 'is_active', 'prefixLocked', 'showFormDrawer']);
         $this->is_active = true;
         $this->resetValidation();
     }
@@ -126,6 +151,9 @@ class ServiceManager extends Component
                 $term = '%'.trim($this->search).'%';
                 $q->where(fn ($sub) => $sub->where('name', 'like', $term)->orWhere('token_prefix', 'like', $term));
             })
+            ->when($this->categoryFilter !== '', fn ($q) => $q->where('category_id', (int) $this->categoryFilter))
+            ->when($this->statusFilter === 'active', fn ($q) => $q->where('is_active', true))
+            ->when($this->statusFilter === 'inactive', fn ($q) => $q->where('is_active', false))
             ->orderBy('display_order')
             ->orderBy('name')
             ->paginate(10);

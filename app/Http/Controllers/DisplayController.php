@@ -7,6 +7,7 @@ use App\Enums\TokenStatus;
 use App\Models\Counter;
 use App\Models\Token;
 use App\Models\TokenEvent;
+use App\Services\DisplayAdvertisementService;
 use App\Services\OrganizationSettingsService;
 use App\Services\VoiceSettingsService;
 use App\Support\TqmsTime;
@@ -19,9 +20,16 @@ use Illuminate\View\View;
 
 class DisplayController extends Controller
 {
-    public function show(Request $request, VoiceSettingsService $voiceSettings): View
-    {
+    public function show(
+        Request $request,
+        VoiceSettingsService $voiceSettings,
+        DisplayAdvertisementService $adService
+    ): View {
         $counters = $this->resolveScopedCounters($request);
+        $adSettings = $adService->currentSettings();
+        $adPlaylist = $counters->isNotEmpty()
+            ? $adService->eligibleMediaForCounters($counters->pluck('id')->all())
+            : [];
 
         return view('display.show', [
             'counters' => $counters,
@@ -29,11 +37,20 @@ class DisplayController extends Controller
             'pollMs' => (int) config('tqms.display_poll_ms', 2500),
             'hasValidScope' => $counters->isNotEmpty(),
             'voiceSettings' => $voiceSettings->current(),
+            'adConfig' => [
+                'signature' => $adService->configSignature($adSettings, $adPlaylist),
+                'settings' => $adSettings,
+                'playlist' => $adPlaylist,
+            ],
         ]);
     }
 
-    public function poll(Request $request, OrganizationSettingsService $orgSettings, VoiceSettingsService $voiceSettings): JsonResponse
-    {
+    public function poll(
+        Request $request,
+        OrganizationSettingsService $orgSettings,
+        VoiceSettingsService $voiceSettings,
+        DisplayAdvertisementService $adService
+    ): JsonResponse {
         $counters = $this->resolveScopedCounters($request);
 
         if ($counters->isEmpty()) {
@@ -109,10 +126,18 @@ class DisplayController extends Controller
             ])
             ->values();
 
+        $adSettings = $adService->currentSettings();
+        $adPlaylist = $adService->eligibleMediaForCounters($counterIds);
+
         return response()->json([
             'valid_scope' => true,
             'organization' => $orgSettings->publicBranding(),
             'voice_settings' => $voiceSettings->current(),
+            'ad_config' => [
+                'signature' => $adService->configSignature($adSettings, $adPlaylist),
+                'settings' => $adSettings,
+                'playlist' => $adPlaylist,
+            ],
             'counters' => $counterSnapshots,
             'latest_call' => $latestToken ? [
                 'token_no' => $latestToken->token_no,

@@ -22,6 +22,13 @@ class OrganizationSetting extends Model
         'voice_pitch',
         'voice_volume',
         'voice_repeat_count',
+        'ad_enabled',
+        'ad_position',
+        'ad_area_percent',
+        'ad_default_duration',
+        'ad_media_fit',
+        'ad_transition',
+        'ad_video_audio_enabled',
         'updated_by',
     ];
 
@@ -33,6 +40,10 @@ class OrganizationSetting extends Model
             'voice_pitch' => 'float',
             'voice_volume' => 'integer',
             'voice_repeat_count' => 'integer',
+            'ad_enabled' => 'boolean',
+            'ad_area_percent' => 'integer',
+            'ad_default_duration' => 'integer',
+            'ad_video_audio_enabled' => 'boolean',
         ];
     }
 

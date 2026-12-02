@@ -23,28 +23,21 @@
     </style>
 
     <div class="print-settings-screen space-y-5">
-        <div class="flex flex-wrap items-center justify-between gap-4">
-            <div>
-                <h1 class="text-xl font-bold text-slate-900">80 mm Thermal Token Print Designer</h1>
-                <p class="text-sm text-slate-500">
-                    Customize paper dimensions, global typography, element visibility, ordering, and formatting. Click any element in the preview to edit it.
-                </p>
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-                <button type="button" wire:click="save" wire:loading.attr="disabled"
-                        class="rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800 cursor-pointer">
-                    Save Settings
-                </button>
-                <button type="button" wire:click="resetDefaults" wire:loading.attr="disabled"
-                        class="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer">
+        <x-ui.page-header section="Settings" title="Token Print Settings" description="Customize 80 mm thermal paper dimensions, typography, element visibility, ordering, and formatting.">
+            <x-slot:actions>
+                <x-ui.button variant="secondary" wire:click="resetDefaults" wire:loading.attr="disabled">
                     Reset to Default Template
-                </button>
-                <button type="button" onclick="window.print()"
-                        class="rounded-lg bg-slate-800 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700 cursor-pointer">
-                    Test Print
-                </button>
-            </div>
-        </div>
+                </x-ui.button>
+                <x-ui.button variant="secondary" onclick="window.print()">
+                    <x-ui.nav-icon name="token-print" class="w-4 h-4 text-[#00796B]" />
+                    <span>Test Print</span>
+                </x-ui.button>
+                <x-ui.button wire:click="save" wire:loading.attr="disabled">
+                    <span wire:loading.remove wire:target="save">Save Settings</span>
+                    <span wire:loading wire:target="save">Saving...</span>
+                </x-ui.button>
+            </x-slot:actions>
+        </x-ui.page-header>
 
         @if($serviceDateDisabled)
             <div class="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">

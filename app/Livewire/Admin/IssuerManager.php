@@ -19,6 +19,10 @@ class IssuerManager extends Component
 
     public string $search = '';
 
+    public string $statusFilter = '';
+
+    public bool $showFormDrawer = false;
+
     public ?int $editingId = null;
 
     public string $name = '';
@@ -50,6 +54,19 @@ class IssuerManager extends Component
         $this->resetPage();
     }
 
+    public function updatingStatusFilter(): void
+    {
+        $this->resetPage();
+    }
+
+    public function create(): void
+    {
+        abort_unless(auth()->user()?->isAdmin(), 403);
+
+        $this->cancelEdit();
+        $this->showFormDrawer = true;
+    }
+
     public function updatedName(string $value): void
     {
         if (! $this->editingId && trim($this->slug) === '') {
@@ -72,12 +89,13 @@ class IssuerManager extends Component
         $this->work_end_time = $issuer->work_end_time ? substr((string) $issuer->work_end_time, 0, 5) : '';
         $this->is_24_hours = (bool) $issuer->is_24_hours;
         $this->service_ids = $issuer->services->pluck('id')->map(fn ($v) => (string) $v)->all();
+        $this->showFormDrawer = true;
         $this->resetValidation();
     }
 
     public function cancelEdit(): void
     {
-        $this->reset(['editingId', 'name', 'slug', 'location', 'is_active', 'work_start_time', 'work_end_time', 'is_24_hours', 'service_ids']);
+        $this->reset(['editingId', 'name', 'slug', 'location', 'is_active', 'work_start_time', 'work_end_time', 'is_24_hours', 'service_ids', 'showFormDrawer']);
         $this->token_cutoff_time = '06:00';
         $this->is_active = true;
         $this->resetValidation();
@@ -134,6 +152,8 @@ class IssuerManager extends Component
                     ->orWhere('slug', 'like', $term)
                     ->orWhere('location', 'like', $term));
             })
+            ->when($this->statusFilter === 'active', fn ($q) => $q->where('is_active', true))
+            ->when($this->statusFilter === 'inactive', fn ($q) => $q->where('is_active', false))
             ->orderBy('name')
             ->paginate(10);
 

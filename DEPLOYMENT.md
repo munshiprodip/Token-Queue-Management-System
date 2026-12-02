@@ -73,6 +73,16 @@ php artisan view:cache
 
 Configure Nginx with document root `/var/www/tqms/public`, PHP-FPM, and **hospital LAN IP restrictions** on `/kiosk` and `/display` (for example, `allow 192.168.0.0/16; allow 10.0.0.0/8; deny all;`).
 
+Ensure the public storage symlink exists so Nginx serves uploaded logos and advertisement videos directly as static files with byte-range seeking support:
+```bash
+php artisan storage:link
+```
+
+For large video uploads (up to 100 MB), configure PHP and Nginx:
+- **Nginx (`/etc/nginx/sites-available/tqms`):** `client_max_body_size 110M;`
+- **PHP-FPM (`php.ini`):** `upload_max_filesize = 100M` and `post_max_size = 110M`
+- **Storage permissions & backup:** ensure `storage/app/public/display-media` is writable by `www-data` and included in regular backups alongside the MySQL database.
+
 ## 7. Next Steps
 1. Sign in as the administrator at `/login`.
 2. Configure **Settings → Organization Settings**, **Settings → Token Print Settings**, and **Settings → Voice Announcement**.
