@@ -7,6 +7,7 @@ use App\Models\ServiceCategory;
 use App\Models\Token;
 use App\Models\TokenSequence;
 use App\Services\MasterDataService;
+use App\Support\ServiceIcons;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
@@ -20,6 +21,8 @@ class ServiceManager extends Component
 
     public string $search = '';
 
+    public string $iconSearch = '';
+
     public ?int $editingId = null;
 
     public ?int $category_id = null;
@@ -27,6 +30,8 @@ class ServiceManager extends Component
     public string $name = '';
 
     public string $token_prefix = '';
+
+    public string $icon = '';
 
     public int $display_order = 0;
 
@@ -44,6 +49,15 @@ class ServiceManager extends Component
         $this->resetPage();
     }
 
+    public function selectIcon(string $iconKey): void
+    {
+        abort_unless(auth()->user()?->isAdmin(), 403);
+
+        if (ServiceIcons::isValid($iconKey)) {
+            $this->icon = $iconKey;
+        }
+    }
+
     public function edit(int $id): void
     {
         abort_unless(auth()->user()?->isAdmin(), 403);
@@ -53,6 +67,7 @@ class ServiceManager extends Component
         $this->category_id = $service->category_id;
         $this->name = $service->name;
         $this->token_prefix = $service->token_prefix;
+        $this->icon = (string) ($service->icon ?? '');
         $this->display_order = $service->display_order;
         $this->is_active = $service->is_active;
         $this->prefixLocked = Token::where('service_id', $service->id)->exists()
@@ -62,7 +77,7 @@ class ServiceManager extends Component
 
     public function cancelEdit(): void
     {
-        $this->reset(['editingId', 'category_id', 'name', 'token_prefix', 'display_order', 'is_active', 'prefixLocked']);
+        $this->reset(['editingId', 'category_id', 'name', 'token_prefix', 'icon', 'iconSearch', 'display_order', 'is_active', 'prefixLocked']);
         $this->is_active = true;
         $this->resetValidation();
     }
@@ -90,6 +105,7 @@ class ServiceManager extends Component
                 'regex:/^[A-Z0-9]{1,8}$/',
                 Rule::unique('tq_services', 'token_prefix')->ignore($this->editingId),
             ],
+            'icon' => ['nullable', 'string', Rule::in(array_merge([''], array_keys(ServiceIcons::all())))],
             'display_order' => ['required', 'integer', 'min:0', 'max:9999'],
             'is_active' => ['boolean'],
         ], [
@@ -122,6 +138,7 @@ class ServiceManager extends Component
         return view('livewire.admin.service-manager', [
             'services' => $services,
             'categories' => $categories,
+            'availableIcons' => ServiceIcons::search($this->iconSearch),
         ])->title('Services - KYAMCH TQMS');
     }
 }

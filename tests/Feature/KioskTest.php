@@ -237,4 +237,99 @@ class KioskTest extends TestCase
         $this->assertSame([], $manifest['permissions']);
         $this->assertSame(['http://*/kiosk/*', 'https://*/kiosk/*'], $manifest['content_scripts'][0]['matches']);
     }
+
+    public function test_kiosk_adaptive_grid_and_redesigned_ui_states(): void
+    {
+        $response = $this->get('/kiosk/opd')->assertOk();
+        $response->assertSee('#EDF3F7', false);
+        $response->assertSee('#00534C', false);
+        $response->assertSee('Token Service Date:');
+        $response->assertSee('সেবার তারিখ:');
+        $response->assertSee('Select your desired service');
+        $response->assertSee('আপনার প্রয়োজনীয় সেবা নির্বাচন করুন');
+        $response->assertSee('Self-Service Token Kiosk');
+
+        // Verify adaptive grid layout across 1..7 services and fallback generic icon for null icon
+        $gridCat = ServiceCategory::create(['name' => 'Adaptive Grid Cat', 'is_active' => true]);
+        $gridIssuer = Issuer::create([
+            'name' => 'Grid Kiosk',
+            'slug' => 'grid-test',
+            'is_24_hours' => true,
+            'is_active' => true,
+        ]);
+
+        $services = [];
+        for ($i = 1; $i <= 7; $i++) {
+            $services[] = Service::create([
+                'category_id' => $gridCat->id,
+                'name' => $i === 1
+                    ? 'Comprehensive Outpatient Diagnostic and Specialist Consultation Services'
+                    : "Grid Service {$i}",
+                'token_prefix' => 'G'.$i,
+                'icon' => $i === 1 ? null : 'medical',
+                'is_active' => true,
+            ]);
+        }
+
+        // 1 service
+        $gridIssuer->services()->sync([$services[0]->id]);
+        $this->get('/kiosk/grid-test')
+            ->assertOk()
+            ->assertSee('flex justify-center max-w-2xl w-full mx-auto', false)
+            ->assertSee('<svg', false)
+            ->assertSee('Comprehensive Outpatient Diagnostic and Specialist Consultation Services');
+
+        // 2 services
+        $gridIssuer->services()->sync([$services[0]->id, $services[1]->id]);
+        $this->get('/kiosk/grid-test')
+            ->assertOk()
+            ->assertSee('grid grid-cols-1 md:grid-cols-2 gap-5 max-w-5xl w-full mx-auto', false);
+
+        // 3 services
+        $gridIssuer->services()->sync(array_map(fn ($s) => $s->id, array_slice($services, 0, 3)));
+        $this->get('/kiosk/grid-test')
+            ->assertOk()
+            ->assertSee('grid grid-cols-1 md:grid-cols-3 gap-5 max-w-6xl w-full mx-auto', false);
+
+        // 4 services
+        $gridIssuer->services()->sync(array_map(fn ($s) => $s->id, array_slice($services, 0, 4)));
+        $this->get('/kiosk/grid-test')
+            ->assertOk()
+            ->assertSee('grid grid-cols-1 sm:grid-cols-2 gap-5 max-w-5xl w-full mx-auto', false);
+
+        // 5 services (flex-wrap centered)
+        $gridIssuer->services()->sync(array_map(fn ($s) => $s->id, array_slice($services, 0, 5)));
+        $this->get('/kiosk/grid-test')
+            ->assertOk()
+            ->assertSee('flex flex-wrap justify-center gap-5 max-w-6xl w-full mx-auto', false)
+            ->assertSee('lg:w-[calc(33.333%-14px)]', false);
+
+        // 6 services
+        $gridIssuer->services()->sync(array_map(fn ($s) => $s->id, array_slice($services, 0, 6)));
+        $this->get('/kiosk/grid-test')
+            ->assertOk()
+            ->assertSee('grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 max-w-6xl w-full mx-auto', false);
+
+        // 7 services (>6 centered flex-wrap)
+        $gridIssuer->services()->sync(array_map(fn ($s) => $s->id, $services));
+        $this->get('/kiosk/grid-test')
+            ->assertOk()
+            ->assertSee('flex flex-wrap justify-center gap-5 max-w-6xl w-full mx-auto', false);
+
+        // Closed kiosk state
+        $gridIssuer->update([
+            'is_24_hours' => false,
+            'working_start_time' => '23:58:00',
+            'working_end_time' => '23:59:00',
+        ]);
+        \Carbon\Carbon::setTestNow(\Carbon\Carbon::create(2026, 12, 2, 10, 0, 0, 'Asia/Dhaka')->utc());
+        try {
+            $this->get('/kiosk/grid-test')
+                ->assertOk()
+                ->assertSee('Token Issuing Closed')
+                ->assertSee('বর্তমানে টোকেন প্রদান বন্ধ রয়েছে');
+        } finally {
+            \Carbon\Carbon::setTestNow();
+        }
+    }
 }

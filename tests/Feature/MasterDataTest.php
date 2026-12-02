@@ -15,6 +15,7 @@ use App\Models\Service;
 use App\Models\ServiceCategory;
 use App\Models\Token;
 use App\Models\User;
+use App\Support\ServiceIcons;
 use App\Support\TqmsTime;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -257,5 +258,45 @@ class MasterDataTest extends TestCase
         Livewire::test(IssuerManager::class)->assertForbidden();
         Livewire::test(CounterManager::class)->assertForbidden();
         Livewire::test(UserManager::class)->assertForbidden();
+    }
+
+    public function test_service_icon_search_selection_and_validation(): void
+    {
+        $this->assertArrayHasKey('xray', ServiceIcons::search('xray'));
+        $this->assertSame([], ServiceIcons::search('nonexistent-icon-xyz'));
+        $this->assertTrue(ServiceIcons::isValid(null));
+        $this->assertTrue(ServiceIcons::isValid(''));
+        $this->assertTrue(ServiceIcons::isValid('xray'));
+        $this->assertFalse(ServiceIcons::isValid('invalid-icon'));
+
+        $cat = ServiceCategory::create(['name' => 'Radiology', 'is_active' => true]);
+
+        $this->actingAs($this->admin);
+
+        Livewire::test(ServiceManager::class)
+            ->set('category_id', (string) $cat->id)
+            ->set('name', 'Digital X-Ray')
+            ->set('token_prefix', 'DXR')
+            ->call('selectIcon', 'xray')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $service = Service::where('token_prefix', 'DXR')->firstOrFail();
+        $this->assertSame('xray', $service->icon);
+
+        Livewire::test(ServiceManager::class)
+            ->call('edit', $service->id)
+            ->assertSet('icon', 'xray')
+            ->call('selectIcon', '')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertNull($service->fresh()->icon);
+
+        Livewire::test(ServiceManager::class)
+            ->call('edit', $service->id)
+            ->set('icon', 'invalid-icon-key')
+            ->call('save')
+            ->assertHasErrors('icon');
     }
 }

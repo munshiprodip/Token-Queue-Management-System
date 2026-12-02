@@ -12,6 +12,7 @@ use App\Models\Token;
 use App\Models\TokenSequence;
 use App\Models\User;
 use App\Support\DbTransaction;
+use App\Support\ServiceIcons;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -86,8 +87,15 @@ class MasterDataService
             $categoryId = (int) $data['category_id'];
             $name = trim((string) $data['name']);
             $prefix = Str::upper(trim((string) $data['token_prefix']));
+            $icon = isset($data['icon']) && trim((string) $data['icon']) !== '' ? trim((string) $data['icon']) : null;
             $displayOrder = (int) ($data['display_order'] ?? 0);
             $isActive = (bool) ($data['is_active'] ?? true);
+
+            if (! ServiceIcons::isValid($icon)) {
+                throw ValidationException::withMessages([
+                    'icon' => 'Invalid service icon selected.',
+                ]);
+            }
 
             $category = ServiceCategory::query()->whereKey($categoryId)->firstOrFail();
 
@@ -137,6 +145,7 @@ class MasterDataService
                     'category_id' => $categoryId,
                     'name' => $name,
                     'token_prefix' => $prefix,
+                    'icon' => $icon,
                     'display_order' => $displayOrder,
                     'is_active' => $isActive,
                 ]);
@@ -148,6 +157,7 @@ class MasterDataService
                 'category_id' => $categoryId,
                 'name' => $name,
                 'token_prefix' => $prefix,
+                'icon' => $icon,
                 'display_order' => $displayOrder,
                 'is_active' => $isActive,
             ]);

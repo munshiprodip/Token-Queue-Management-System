@@ -6,7 +6,7 @@ Ten domain tables, logical names shown in lowercase for Laravel portability. Use
 | Table | Required columns (besides id and applicable timestamps) | Constraints / notes |
 |---|---|---|
 | tq_service_categories | name, display_order, is_active | unique name |
-| tq_services | category_id, name, token_prefix, display_order, is_active | unique prefix, unique(category_id,name); uppercase ASCII letters/digits, 1–8 chars; prefix immutable after first issue |
+| tq_services | category_id, name, token_prefix, icon nullable, display_order, is_active | unique prefix, unique(category_id,name); uppercase ASCII letters/digits, 1–8 chars; prefix immutable after first issue; optional predefined medical icon key |
 | tq_issuers | name, slug, location, is_active, token_cutoff_time, work_start_time nullable, work_end_time nullable, is_24_hours | unique name, unique slug (persistent kiosk URL); cutoff default 06:00:00; working hours required unless is_24_hours |
 | tq_issuer_services | issuer_id, service_id | unique pair; no separate setup page |
 | tq_counters | code, name, location, is_active, is_open, operator_user_id nullable, opened_at nullable, last_action_by nullable, last_action_at nullable, last_action_reason nullable | unique code; is_open and owner consistent; one open counter per operator; recovery uses reason |

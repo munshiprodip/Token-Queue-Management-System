@@ -1,7 +1,7 @@
 <div class="space-y-6">
     <div>
         <h1 class="text-xl font-bold text-slate-900">Services</h1>
-        <p class="text-sm text-slate-500">Configure queue services and unique token prefixes (immutable after first issue).</p>
+        <p class="text-sm text-slate-500">Configure queue services, unique token prefixes (immutable after first issue), and kiosk medical icons.</p>
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -46,6 +46,26 @@
                 </div>
 
                 <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Service Icon (Optional)</label>
+                    <input type="text" wire:model.live.debounce.200ms="iconSearch" placeholder="Search icons (e.g. ecg, xray, lab)..."
+                           class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs mb-2 focus:border-teal-600 focus:outline-none">
+
+                    <div class="grid grid-cols-4 gap-2 max-h-44 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50 p-2">
+                        @foreach($availableIcons as $iKey => $iMeta)
+                            @php $isIconSelected = ($icon === $iKey) || ($icon === '' && $iKey === 'medical'); @endphp
+                            <button type="button"
+                                    wire:click="selectIcon('{{ $iKey === 'medical' ? '' : $iKey }}')"
+                                    title="{{ $iMeta['label'] }}"
+                                    class="flex flex-col items-center justify-center p-2 rounded-lg border text-center cursor-pointer transition {{ $isIconSelected ? 'border-teal-700 bg-teal-50 text-teal-800 ring-1 ring-teal-700' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300' }}">
+                                <x-service-icon :icon="$iKey" class="w-5 h-5" />
+                                <span class="mt-1 text-[10px] leading-tight truncate w-full">{{ $iKey }}</span>
+                            </button>
+                        @endforeach
+                    </div>
+                    @error('icon') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
+                </div>
+
+                <div>
                     <label class="block text-sm font-medium text-slate-700 mb-1">Display Order</label>
                     <input type="number" wire:model="display_order" min="0" required
                            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none">
@@ -83,6 +103,7 @@
                 <table class="min-w-full divide-y divide-slate-200 text-sm">
                     <thead class="bg-slate-50 text-slate-600">
                         <tr>
+                            <th class="px-4 py-3 text-left font-semibold">Icon</th>
                             <th class="px-4 py-3 text-left font-semibold">Prefix</th>
                             <th class="px-4 py-3 text-left font-semibold">Service</th>
                             <th class="px-4 py-3 text-left font-semibold">Category</th>
@@ -94,6 +115,11 @@
                     <tbody class="divide-y divide-slate-100">
                         @forelse($services as $svc)
                             <tr class="hover:bg-slate-50">
+                                <td class="px-4 py-3">
+                                    <div class="w-8 h-8 rounded-lg bg-[#E2F5F1] text-[#006B5C] flex items-center justify-center">
+                                        <x-service-icon :icon="$svc->icon" class="w-4 h-4" />
+                                    </div>
+                                </td>
                                 <td class="px-4 py-3 font-mono font-bold text-teal-800">{{ $svc->token_prefix }}</td>
                                 <td class="px-4 py-3 font-medium text-slate-900">{{ $svc->name }}</td>
                                 <td class="px-4 py-3 text-slate-600">{{ $svc->category?->name ?? '—' }}</td>
@@ -112,7 +138,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="6" class="px-4 py-8 text-center text-slate-500">No services found.</td>
+                                <td colspan="7" class="px-4 py-8 text-center text-slate-500">No services found.</td>
                             </tr>
                         @endforelse
                     </tbody>

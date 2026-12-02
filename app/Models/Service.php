@@ -15,6 +15,7 @@ class Service extends Model
         'category_id',
         'name',
         'token_prefix',
+        'icon',
         'display_order',
         'is_active',
     ];

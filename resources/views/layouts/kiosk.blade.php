@@ -12,12 +12,18 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @livewireStyles
     <style>
+        body.kiosk-body {
+            background-color: #EDF3F7;
+            color: #0F172A;
+            font-family: 'Inter', 'Noto Sans Bengali', 'Hind Siliguri', ui-sans-serif, system-ui, sans-serif;
+            overflow-x: hidden;
+        }
         @media print {
             @page {
                 size: {{ $printSettings['layout']['paper']['paper_width_mm'] ?? 80 }}mm auto;
                 margin: 0;
             }
-            html, body {
+            html, body, body.kiosk-body {
                 background: #ffffff !important;
                 margin: 0 !important;
                 padding: 0 !important;
@@ -33,7 +39,7 @@
         }
     </style>
 </head>
-<body class="min-h-screen bg-slate-100 text-slate-900 antialiased select-none">
+<body class="kiosk-body min-h-dvh antialiased select-none">
     {{ $slot }}
     @livewireScripts
 </body>

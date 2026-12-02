@@ -36,35 +36,35 @@ class LocalDemoSeeder extends Seeder
 
         $reg = Service::updateOrCreate(
             ['token_prefix' => 'REG'],
-            ['category_id' => $opdCat->id, 'name' => 'Registration', 'display_order' => 1, 'is_active' => true]
+            ['category_id' => $opdCat->id, 'name' => 'Registration', 'icon' => 'registration', 'display_order' => 1, 'is_active' => true]
         );
         $opd = Service::updateOrCreate(
             ['token_prefix' => 'OPD'],
-            ['category_id' => $opdCat->id, 'name' => 'OPD Billing', 'display_order' => 2, 'is_active' => true]
+            ['category_id' => $opdCat->id, 'name' => 'OPD Billing', 'icon' => 'billing', 'display_order' => 2, 'is_active' => true]
         );
         $adm = Service::updateOrCreate(
             ['token_prefix' => 'ADM'],
-            ['category_id' => $ipdCat->id, 'name' => 'Admission', 'display_order' => 3, 'is_active' => true]
+            ['category_id' => $ipdCat->id, 'name' => 'Admission', 'icon' => 'admission', 'display_order' => 3, 'is_active' => true]
         );
         $ipb = Service::updateOrCreate(
             ['token_prefix' => 'IPB'],
-            ['category_id' => $ipdCat->id, 'name' => 'IPD Billing', 'display_order' => 4, 'is_active' => true]
+            ['category_id' => $ipdCat->id, 'name' => 'IPD Billing', 'icon' => 'billing', 'display_order' => 4, 'is_active' => true]
         );
         $xr = Service::updateOrCreate(
             ['token_prefix' => 'XR'],
-            ['category_id' => $imgCat->id, 'name' => 'X-Ray', 'display_order' => 5, 'is_active' => true]
+            ['category_id' => $imgCat->id, 'name' => 'X-Ray', 'icon' => 'xray', 'display_order' => 5, 'is_active' => true]
         );
         $ct = Service::updateOrCreate(
             ['token_prefix' => 'CT'],
-            ['category_id' => $imgCat->id, 'name' => 'CT Scan', 'display_order' => 6, 'is_active' => true]
+            ['category_id' => $imgCat->id, 'name' => 'CT Scan', 'icon' => 'ct', 'display_order' => 6, 'is_active' => true]
         );
         $mri = Service::updateOrCreate(
             ['token_prefix' => 'MRI'],
-            ['category_id' => $imgCat->id, 'name' => 'MRI', 'display_order' => 7, 'is_active' => true]
+            ['category_id' => $imgCat->id, 'name' => 'MRI', 'icon' => 'mri', 'display_order' => 7, 'is_active' => true]
         );
         $usg = Service::updateOrCreate(
             ['token_prefix' => 'USG'],
-            ['category_id' => $imgCat->id, 'name' => 'USG', 'display_order' => 8, 'is_active' => true]
+            ['category_id' => $imgCat->id, 'name' => 'USG', 'icon' => 'ultrasound', 'display_order' => 8, 'is_active' => true]
         );
 
         $opdIssuer = Issuer::updateOrCreate(

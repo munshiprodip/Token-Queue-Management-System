@@ -24,7 +24,11 @@
 - `php artisan migrate:fresh`, `php artisan migrate:rollback`, `php artisan migrate` — passed on SQLite.
 - `php artisan db:seed --class=LocalDemoSeeder` — seeded local demo categories, services, issuers, counters, and role accounts.
 - `npm run build` — Vite production build succeeded (`public/build/manifest.json`).
-- `php artisan test` — **53 passed (456 assertions)** on SQLite (including `ProductionSeedTest`); **1 skipped** (`MySqlConcurrencyTest` when `MYSQL_TEST_DATABASE` is not configured).
+- `php artisan test` — **56 passed (508 assertions)** on SQLite (including `ProductionSeedTest`, `ServiceManager` icon validation, and kiosk adaptive grid tests); **1 skipped** (`MySqlConcurrencyTest` when `MYSQL_TEST_DATABASE` is not configured).
+- **Kiosk UI/UX Redesign Applied:**
+  - Added nullable `icon` column to `tq_services` (`2026_01_01_000009_add_icon_to_tq_services_table.php`), `App\Support\ServiceIcons` (16 offline inline SVG medical/general icons + search/validation), and `<x-service-icon>` Blade component with generic medical cross fallback.
+  - Updated `MasterDataService::saveService()` and `ServiceManager` with a searchable icon picker grid and server-side icon key validation; updated `LocalDemoSeeder` to assign demo service icons.
+  - Redesigned `resources/views/layouts/kiosk.blade.php` and `resources/views/livewire/kiosk/self-service-kiosk.blade.php` using the hospital teal palette (`#EDF3F7`, `#006B5C`, `#00534C`, `#E2F5F1`, `#DCE5EC`), 3-section Organization Header (preserving `#kiosk-org-logo` double-tap exit), `#00534C` bilingual Token Service Date banner, adaptive centered service grids (1..6 and >6 services), processing indicator, success card, closed state, and footer while keeping all issuance/printing logic intact.
 - **Change Request 07 (Touch-Screen Kiosk Exit on Logo Double Tap) Applied:**
   - Added hidden `pointerup` double-tap (`40–400 ms`) handler on `#kiosk-org-logo` in `self-service-kiosk.blade.php` with `touch-action: manipulation` (no zoom, no visible exit button/tooltip/dialog), blocked while `submitting`, `printing`, or `$wire.issuedReceipt` is active.
   - Added offline Manifest V3 Chrome extension (`kiosk-extension/manifest.json`, `content.js`, `background.js`) with `permissions: []` that validates `/kiosk/{slug}` origin/path and closes only the requesting window via `chrome.windows.remove(sender.tab.windowId)`.
