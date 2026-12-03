@@ -13,6 +13,7 @@ use App\Livewire\Admin\DisplaySettingsManager;
 use App\Livewire\Admin\IssuerManager;
 use App\Livewire\Admin\OrganizationSettingsManager;
 use App\Livewire\Admin\ServiceManager;
+use App\Livewire\Admin\ServiceTokenResetManager;
 use App\Livewire\Admin\TokenDetailsReport;
 use App\Livewire\Admin\TokenPrintSettingsManager;
 use App\Livewire\Admin\UserManager;
@@ -61,6 +62,8 @@ Route::middleware(['auth', 'active.user'])->group(function () {
 
         Route::get('/reports/counters', CounterPerformanceReport::class)->name('reports.counters');
         Route::get('/reports/counters/csv', [ReportExportController::class, 'countersCsv'])->name('reports.counters.csv');
+
+        Route::get('/reports/reset-service-tokens', ServiceTokenResetManager::class)->name('reports.reset-service-tokens');
 
         Route::get('/settings/organization', OrganizationSettingsManager::class)->name('settings.organization');
         Route::get('/settings/token-print', TokenPrintSettingsManager::class)->name('settings.token-print');

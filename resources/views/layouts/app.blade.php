@@ -48,6 +48,7 @@
                     ['route' => 'admin.reports.daily', 'match' => 'admin.reports.daily', 'label' => 'Daily Token Summary', 'icon' => 'daily-summary'],
                     ['route' => 'admin.reports.tokens', 'match' => 'admin.reports.tokens', 'label' => 'Token Details & Recovery', 'icon' => 'token-details'],
                     ['route' => 'admin.reports.counters', 'match' => 'admin.reports.counters', 'label' => 'Counter Performance', 'icon' => 'counter-performance'],
+                    ['route' => 'admin.reports.reset-service-tokens', 'match' => 'admin.reports.reset-service-tokens', 'label' => 'Reset Service Tokens', 'icon' => 'close'],
                 ],
             ],
             [

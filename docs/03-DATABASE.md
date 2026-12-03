@@ -18,6 +18,7 @@ Ten domain tables, logical names shown in lowercase for Laravel portability. Use
 | organization_settings | organization_name, logo_path nullable, subtitle nullable, address nullable, website nullable, phone nullable, voice_*, ad_*, updated_by nullable | single-row organization branding, voice, and display advertisement settings; updated_by FK to users (nullOnDelete) |
 | token_print_settings | layout_version, 15 boolean visibility flags, english_instruction nullable, bangla_instruction nullable, layout_config json nullable, updated_by nullable | single-row thermal print layout & instruction settings; updated_by FK to users (nullOnDelete) |
 | display_media | title, media_type, file_path, duration_seconds nullable, display_order, counter_scope json nullable, start_date nullable, end_date nullable, is_active, created_by nullable | ordered queue display advertisement images & videos; optional counter scope and Asia/Dhaka date window; created_by FK to users (nullOnDelete) |
+| tq_service_token_resets | service_id, token_date, reset_type, previous_sequence, new_sequence, affected_tokens_count, reason, reset_by, request_key unique, reset_at | audit history for service-wise waiting queue and unused sequence resets; restricts delete on service/user |
 
 Use `users` rather than `tq_users` to follow Laravel conventions. Framework migrations, sessions, and cache tables are allowed and not part of the ten-domain-table count. Create circular foreign keys (users/counters) in a later migration or use SQLite-compatible migration order/DDL; test fresh install and rollback on both engines. Keep one source of truth for user role and assignment. No separate role, queue, display, or print-job table.
 
@@ -39,6 +40,8 @@ erDiagram
     tq_tokens ||--o{ tq_token_events : history
     users ||--o{ tq_token_events : acts
     tq_counters o|--o{ tq_token_events : associated
+    tq_services ||--o{ tq_service_token_resets : resets
+    users ||--o{ tq_service_token_resets : executes
 ```
 
 ## 3. Integrity and indexes

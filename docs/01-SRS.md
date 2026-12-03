@@ -47,7 +47,7 @@ Masters used in transactions must not be hard-deleted. Mapping edits and deactiv
 
 **FR-08**: Save WAITING status before printing. Use isolated print-only 58/80mm receipt CSS (hospital name, prominent token number, service, local issue date/time, issuer/kiosk location, simple wait instruction; no counter number, personal data, or QR code). On the self-service kiosk, printing is invoked automatically once per committed token via Chrome Kiosk Mode (`--kiosk-printing`), then returns to service selection after ~3 seconds. A browser cannot confirm physical printing.
 
-**FR-09**: Admin can cancel any WAITING token via Token Details & Recovery with confirmation and optional short reason. Reject cancellation if already called/terminal. Keep audit event.
+**FR-09**: Admin can cancel any WAITING token via Token Details & Recovery with confirmation and optional short reason, or execute a service-wise reset (`SERVICE_ID + TOKEN_DATE`) via Reports & Recovery → Reset Service Tokens (`Reset Waiting Queue` to cancel WAITING/SKIPPED tokens while preserving sequence and history, blocked if CALLED tokens exist; `Reset Token Sequence` only when zero tokens have been issued for that service date). Historical service dates cannot be reset. Reject cancellation if already called/terminal. Keep audit event and reset history.
 
 ## 5. Counter and queue operations
 | ID | Action | Rules |

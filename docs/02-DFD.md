@@ -34,7 +34,7 @@ flowchart TD
     P3 <-->|Event and request key| D4[(D4 Token events)]
     P3 -->|Printed token via kiosk| PT
     C -->|Counter and queue actions| P4(4.0 Manage service queue)
-    A -->|Recovery and cancel request| P4
+    A -->|Recovery, cancel and service reset request| P4
     P4 <-->|Counter ownership and scope| D1
     P4 <-->|Eligible tokens and status| D3
     P4 <-->|Events and request keys| D4
