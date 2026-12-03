@@ -25,6 +25,10 @@
 - `php artisan db:seed --class=LocalDemoSeeder` — seeded local demo categories, services, issuers, counters, and role accounts.
 - `npm run build` — Vite production build succeeded (`public/build/manifest.json`, `69.43 kB` CSS, `59.22 kB` JS).
 - `php artisan test` — **57 passed (527 assertions)** on SQLite (including `ProductionSeedTest`, `ServiceManager` icon validation, kiosk adaptive grid tests, and Change Request 09 two-role/migration tests); **1 skipped** (`MySqlConcurrencyTest` when `MYSQL_TEST_DATABASE` is not configured).
+- **Change Request 13 (Integrated Application User Manual & Help Center) Applied:**
+  - Added `App\Support\UserManual` metadata catalog (version `1.3`, updated `2026-12-03`) and 21 Blade chapter partials (`home` + Chapters `01`–`20`) under `resources/views/manual/chapters/`.
+  - Added `App\Livewire\Manual\HelpCenter` (`/manual`, `/manual/{chapter}`) with local full-text/keyword search, role-based chapter authorization (`ADMIN` sees all; `COUNTER_OPERATOR` sees operational chapters only and gets `403` on admin chapters), Previous/Next navigation, and related chapter links.
+  - Added `Help & Support -> User Manual` (`book-open` icon) in `layouts/app.blade.php` (plus Counter Operator top-bar shortcut) and `<x-ui.help-link>` context-sensitive help links on Admin & Counter headers (never on public `/kiosk/*` or `/display`).
 - **Change Request 12 (Service-wise Token Reset) Applied:**
   - Added `tq_service_token_resets` migration (`2026_01_01_000012_create_tq_service_token_resets_table.php`), `App\Models\ServiceTokenReset`, and `App\Services\ServiceTokenResetService` sharing the `Service -> TokenSequence -> Token` lock order with `TokenIssuanceService` and `QueueService`.
   - Added Admin `Reports & Recovery -> Reset Service Tokens` (`ServiceTokenResetManager`) with Category filter, Service, `Asia/Dhaka` Service Date (`>= today`), Reset Type (`WAITING_QUEUE` / `TOKEN_SEQUENCE`), Reason, confirmation checkbox + confirmation modal with stale-fingerprint detection, live queue/sequence summary, and Reset Audit History table.

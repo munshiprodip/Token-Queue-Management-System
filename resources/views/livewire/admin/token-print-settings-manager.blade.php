@@ -25,6 +25,7 @@
     <div class="print-settings-screen space-y-5">
         <x-ui.page-header section="Settings" title="Token Print Settings" description="Customize 80 mm thermal paper dimensions, typography, element visibility, ordering, and formatting.">
             <x-slot:actions>
+                <x-ui.help-link chapter="token-print-settings" />
                 <x-ui.button variant="secondary" wire:click="resetDefaults" wire:loading.attr="disabled">
                     Reset to Default Template
                 </x-ui.button>

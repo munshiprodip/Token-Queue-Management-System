@@ -1,6 +1,7 @@
 <div class="space-y-6">
     <x-ui.page-header section="Master Setup" title="Token Issuers" description="Manage self-service kiosks, service mappings, cutoff rules, and working hours.">
         <x-slot:actions>
+            <x-ui.help-link chapter="token-issuers" />
             <x-ui.button wire:click="create">
                 <x-ui.nav-icon name="plus" class="w-4 h-4" />
                 <span>Add Token Issuer</span>

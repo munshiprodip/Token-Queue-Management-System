@@ -1,6 +1,10 @@
 <div class="space-y-6">
     <x-ui.page-header section="Reports & Recovery" title="Reset Service Tokens"
-                      description="Safely cancel waiting/skipped queues or reset an unused service date sequence with concurrency locking and audit history." />
+                      description="Safely cancel waiting/skipped queues or reset an unused service date sequence with concurrency locking and audit history.">
+        <x-slot:actions>
+            <x-ui.help-link chapter="recovery-and-reset" />
+        </x-slot:actions>
+    </x-ui.page-header>
 
     @error('reset')
         <div class="rounded-2xl border border-rose-200 bg-rose-50 px-5 py-3.5 text-sm font-semibold text-[#DC2626]">

@@ -20,6 +20,7 @@ use App\Livewire\Admin\UserManager;
 use App\Livewire\Admin\VoiceSettingsManager;
 use App\Livewire\Counter\QueueConsole;
 use App\Livewire\Kiosk\SelfServiceKiosk;
+use App\Livewire\Manual\HelpCenter;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
@@ -45,6 +46,8 @@ Route::middleware(['auth', 'active.user'])->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
     Route::get('/profile/password', [AuthController::class, 'showPasswordForm'])->name('profile.password');
     Route::post('/profile/password', [AuthController::class, 'updatePassword'])->name('profile.password.update');
+    Route::get('/manual', HelpCenter::class)->name('manual.index');
+    Route::get('/manual/{chapter}', HelpCenter::class)->name('manual.show');
 
     Route::prefix('admin')->name('admin.')->middleware('role:ADMIN')->group(function () {
         Route::get('/dashboard', Dashboard::class)->name('dashboard');

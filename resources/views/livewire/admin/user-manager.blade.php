@@ -1,6 +1,7 @@
 <div class="space-y-6">
     <x-ui.page-header section="Master Setup" title="Users" description="Manage staff accounts, roles, password resets, and service counter assignments.">
         <x-slot:actions>
+            <x-ui.help-link chapter="user-management" />
             <x-ui.button wire:click="create">
                 <x-ui.nav-icon name="plus" class="w-4 h-4" />
                 <span>Add User</span>

@@ -20,6 +20,7 @@
         $masterActive = request()->routeIs('admin.categories', 'admin.services', 'admin.issuers', 'admin.counters', 'admin.users');
         $reportsActive = request()->routeIs('admin.reports.*');
         $settingsActive = request()->routeIs('admin.settings.*');
+        $helpActive = request()->routeIs('manual.*');
 
         $userInitials = '';
         if ($user) {
@@ -62,6 +63,14 @@
                     ['route' => 'admin.settings.display', 'match' => 'admin.settings.display', 'label' => 'Display & Advertisement', 'icon' => 'counters'],
                 ],
             ],
+            [
+                'key' => 'help',
+                'label' => 'Help & Support',
+                'active' => $helpActive,
+                'items' => [
+                    ['route' => 'manual.index', 'match' => 'manual.*', 'label' => 'User Manual', 'icon' => 'book-open'],
+                ],
+            ],
         ];
     @endphp
 
@@ -72,7 +81,8 @@
             groups: {
                 master: {{ $masterActive ? 'true' : 'false' }},
                 reports: {{ $reportsActive ? 'true' : 'false' }},
-                settings: {{ $settingsActive ? 'true' : 'false' }}
+                settings: {{ $settingsActive ? 'true' : 'false' }},
+                help: {{ $helpActive ? 'true' : 'false' }}
             },
             init() {
                 try {
@@ -225,6 +235,14 @@
                     </div>
 
                     @if($user)
+                        @if(! $isAdmin)
+                            <a href="{{ request()->routeIs('manual.*') ? route('counter.queue') : route('manual.index') }}"
+                               class="inline-flex items-center gap-1.5 rounded-xl border border-[#DCE5EC] bg-white px-3 py-1.5 text-xs font-semibold text-[#0F172A] hover:border-[#00796B] hover:text-[#00796B] transition">
+                                <x-ui.nav-icon :name="request()->routeIs('manual.*') ? 'counters' : 'book-open'" class="w-4 h-4 text-[#00796B]" />
+                                <span>{{ request()->routeIs('manual.*') ? 'Counter Queue' : 'User Manual' }}</span>
+                            </a>
+                        @endif
+
                         {{-- Account Dropdown --}}
                         <div class="relative" x-data="{ open: false }" x-on:keydown.escape.window="open = false">
                             <button type="button"

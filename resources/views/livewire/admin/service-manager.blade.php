@@ -5,6 +5,7 @@
 
     <x-ui.page-header section="Master Setup" title="Services" description="Configure token prefixes, display order, and medical icons for kiosk services.">
         <x-slot:actions>
+            <x-ui.help-link chapter="services" />
             <x-ui.button wire:click="create">
                 <x-ui.nav-icon name="plus" class="w-4 h-4" />
                 <span>Add Service</span>

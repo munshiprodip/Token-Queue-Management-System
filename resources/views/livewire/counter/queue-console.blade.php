@@ -26,6 +26,7 @@
         </div>
 
         <div class="flex items-center gap-3">
+            <x-ui.help-link chapter="counter-operations" label="Guide" />
             @if($counter && ! $counter->is_active)
                 <span class="text-sm font-semibold text-rose-700">Counter is inactive</span>
             @elseif(! $counter?->is_open)

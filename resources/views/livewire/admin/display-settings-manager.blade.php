@@ -7,6 +7,7 @@
     <x-ui.page-header section="Settings" title="Display & Advertisement Settings"
                       description="Configure split-screen queue display layout and manage promotional image/video playlists.">
         <x-slot:actions>
+            <x-ui.help-link chapter="advertisement-media" />
             <x-ui.button wire:click="createMedia">
                 <x-ui.nav-icon name="plus" class="w-4 h-4" />
                 <span>Upload Media</span>
